@@ -25,24 +25,28 @@ function parseNoteContent(rawContent = '') {
   return { title: null, body: str };
 }
 
+function flattenNotes(notes = [], out = []) {
+  for (const n of notes) {
+    out.push(n);
+    if (n.replies?.length) flattenNotes(n.replies, out);
+  }
+  return out;
+}
+
 export async function generateFilePDFReport(file) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
 
-  const approvals = (file.approvalMatrix || [])
-    .map((m) => ({
-      label: m.gate === 'CEO' ? 'CEO' : (m.departmentName || m.deptId),
-      status: m.status,
-      reviewedBy: m.reviewedBy || '-',
-      timestamp: fmt(m.timestamp),
-      comments: m.comments || '-',
-    }));
-
-  const notes = (file.notes || []).map((n) => ({
-    version: n.version,
-    author: n.author?.name ? `${n.author.name} (${n.author.role})` : 'Unknown',
-    time: fmt(n.createdAt),
-    content: n.content,
+  const approvals = (file.approvalMatrix || []).map((m) => ({
+    label: m.gate === 'CEO' ? 'Managing Director (MD / CEO)' : (m.departmentName || m.deptId),
+    status: m.status,
+    reviewedBy: m.reviewedBy || '—',
+    timestamp: fmt(m.timestamp),
+    comments: m.comments || '—',
   }));
+
+  const allNotes = flattenNotes(file.notes || []).filter((n) => n.status !== 'YELLOW');
+  const attachments = file.attachments || [];
+  const movements = file.movements || [];
 
   const approvalRows = approvals
     .map(
@@ -57,17 +61,47 @@ export async function generateFilePDFReport(file) {
     )
     .join('');
 
-  const noteBlocks = notes
-    .map(
-      (n) => {
-        const parsed = parseNoteContent(n.content);
-        return `
-      <div style="background:#f8fafc;border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:10px;border-radius:4px;">
-        <div style="font-size:11px;font-weight:bold;color:#1e40af;margin-bottom:4px;">Note v${esc(n.version)} · ${esc(n.time)}</div>
-        ${parsed.title ? `<div style="font-size:11px;font-weight:700;color:#0f172a;margin-bottom:4px;">${esc(parsed.title)}</div>` : ''}
-        <div style="font-size:11px;color:#334155;line-height:1.4;">${esc(parsed.body)}</div>
+  const noteBlocks = allNotes
+    .map((n, idx) => {
+      const parsed = parseNoteContent(n.content);
+      const author = n.author?.name ? `${n.author.name} (${(n.author.role || '').replace(/_/g, ' ')})` : 'Officer';
+      return `
+      <div style="background:#edf7ef;border-left:3px solid #dc2626;border-bottom:1px solid #bbf7d0;padding:10px 14px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:bold;color:#166534;margin-bottom:4px;">
+          <span>Note #${idx + 1}${n.parentId ? ' (Reply)' : ''} · ${esc(fmt(n.createdAt))}</span>
+          <span>${n.contentHash ? `e-Sign #${esc(n.contentHash.slice(0, 8))}` : 'LOCKED'}</span>
+        </div>
+        ${parsed.title ? `<div style="font-size:11px;font-weight:700;color:#0f172a;margin-bottom:3px;">${esc(parsed.title)}</div>` : ''}
+        <div style="font-size:11px;color:#1e293b;line-height:1.45;white-space:pre-wrap;">${esc(parsed.body)}</div>
+        <div style="font-size:10px;color:#15803d;text-align:right;margin-top:6px;font-weight:600;">
+          — ${esc(author)}${n.sentTo ? ` · Forwarded to: ${esc(n.sentTo)}` : ''}
+        </div>
       </div>`;
-      }
+    })
+    .join('');
+
+  const tocRows = attachments
+    .map(
+      (a, idx) => `
+      <tr>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">Pg.${esc(a.pageOrder || idx + 1)}</td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;"><strong>${esc(a.docType || 'CORRESPONDENCE')}</strong></td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${esc(a.filename)}</td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${esc(a.dfaStatus || '—')}</td>
+      </tr>`
+    )
+    .join('');
+
+  const movementRows = movements
+    .map(
+      (m, idx) => `
+      <tr>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${movements.length - idx}</td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;"><strong>${esc(m.action.replace(/_/g, ' '))}</strong></td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${esc(m.fromUserName || m.actorName)}${m.toUserName ? ` → ${esc(m.toUserName)}` : ''}</td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${esc(m.details || '—')}</td>
+        <td style="padding:5px 6px;border:1px solid #cbd5e1;">${esc(fmt(m.createdAt))}</td>
+      </tr>`
     )
     .join('');
 
@@ -76,61 +110,89 @@ export async function generateFilePDFReport(file) {
   reportElement.style.left = '-9999px';
   reportElement.style.top = '-9999px';
   reportElement.style.width = '820px';
-  reportElement.style.padding = '40px';
+  reportElement.style.padding = '36px';
   reportElement.style.background = '#ffffff';
   reportElement.style.color = '#0f172a';
   reportElement.style.fontFamily = 'Helvetica, Arial, sans-serif';
 
   reportElement.innerHTML = `
-    <div style="border-bottom:3px solid #1e40af;padding-bottom:15px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;">
+    <div style="background:#002b5c;color:#ffffff;padding:16px 20px;border-bottom:3px solid #f59e0b;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <h1 style="color:#1e3a8a;font-size:24px;margin:0;font-weight:800;">Document System</h1>
-        <p style="margin:4px 0 0 0;font-size:11px;color:#475569;">Enterprise Administration · Noting System — File Report</p>
+        <div style="font-size:11px;color:#fbbf24;font-weight:700;letter-spacing:0.04em;">e-OFFICE · ELECTRONIC FILE DOCKET</div>
+        <h1 style="color:#ffffff;font-size:20px;margin:4px 0 0;font-weight:800;">${esc(file.eFileNo || file.refNo)}</h1>
       </div>
       <div style="text-align:right;">
-        <span style="background:#dbeafe;color:#1e40af;padding:4px 10px;font-weight:bold;border-radius:4px;font-size:12px;">FILE REPORT</span>
+        <div style="background:#f59e0b;color:#0f172a;padding:4px 10px;font-weight:800;border-radius:4px;font-size:11px;display:inline-block;">${esc(file.status)}</div>
+        <div style="font-size:10px;color:#cbd5e1;margin-top:4px;">Ref: ${esc(file.refNo)}</div>
       </div>
     </div>
 
-    <h2 style="font-size:18px;color:#1e293b;margin-top:0;margin-bottom:15px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">File: ${esc(file.refNo)}</h2>
-
-    <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:12px;">
+    <table style="width:100%;border-collapse:collapse;margin-bottom:18px;font-size:11.5px;">
       <tr>
-        <td style="padding:6px;background:#f8fafc;font-weight:bold;width:25%;">Subject Title:</td>
-        <td style="padding:6px;border-bottom:1px solid #e2e8f0;" colspan="3"><strong>${esc(file.subject)}</strong></td>
+        <td style="padding:6px;background:#f8fafc;font-weight:bold;width:22%;border:1px solid #e2e8f0;">Subject:</td>
+        <td style="padding:6px;border:1px solid #e2e8f0;" colspan="3"><strong>${esc(file.subject)}</strong></td>
       </tr>
       <tr>
-        <td style="padding:6px;background:#f8fafc;font-weight:bold;">Created By:</td>
-        <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${esc(file.creator?.name || '—')} (${esc(file.creator?.departmentName || '—')})</td>
-        <td style="padding:6px;background:#f8fafc;font-weight:bold;">Created:</td>
-        <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${esc(fmt(file.createdAt))}</td>
+        <td style="padding:6px;background:#f8fafc;font-weight:bold;border:1px solid #e2e8f0;">Initiated By:</td>
+        <td style="padding:6px;border:1px solid #e2e8f0;">${esc(file.creator?.name || '—')} (${esc(file.creator?.departmentName || '—')})</td>
+        <td style="padding:6px;background:#f8fafc;font-weight:bold;border:1px solid #e2e8f0;">Currently With:</td>
+        <td style="padding:6px;border:1px solid #e2e8f0;"><strong>${esc(file.assignedOfficer?.name || file.creator?.name || '—')}</strong></td>
       </tr>
       <tr>
-        <td style="padding:6px;background:#f8fafc;font-weight:bold;">Status:</td>
-        <td style="padding:6px;border-bottom:1px solid #e2e8f0;" colspan="3"><strong>${esc(file.status)}</strong></td>
+        <td style="padding:6px;background:#f8fafc;font-weight:bold;border:1px solid #e2e8f0;">Priority / Secrecy:</td>
+        <td style="padding:6px;border:1px solid #e2e8f0;">${esc(file.priority)} · ${esc(file.secrecy)}</td>
+        <td style="padding:6px;background:#f8fafc;font-weight:bold;border:1px solid #e2e8f0;">Opened On:</td>
+        <td style="padding:6px;border:1px solid #e2e8f0;">${esc(fmt(file.createdAt))}</td>
       </tr>
     </table>
 
-    <h3 style="font-size:14px;color:#1e40af;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:25px;">1. Approvals</h3>
-    <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:11px;">
+    <h3 style="font-size:13px;color:#002b5c;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:18px;">1. Green Note Sheet (Noting History)</h3>
+    <div style="margin-bottom:16px;">${noteBlocks || '<p style="font-size:11px;color:#64748b;">No confirmed Green Notes recorded.</p>'}</div>
+
+    <h3 style="font-size:13px;color:#002b5c;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:18px;">2. Approval Matrix</h3>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:10.5px;">
       <thead>
         <tr style="background:#f1f5f9;">
-          <th style="padding:8px;text-align:left;border:1px solid #cbd5e1;">Department</th>
-          <th style="padding:8px;text-align:left;border:1px solid #cbd5e1;">Status</th>
-          <th style="padding:8px;text-align:left;border:1px solid #cbd5e1;">Approved By</th>
-          <th style="padding:8px;text-align:left;border:1px solid #cbd5e1;">Timestamp</th>
-          <th style="padding:8px;text-align:left;border:1px solid #cbd5e1;">Remarks</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Authority</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Status</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Officer</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Timestamp</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Remarks</th>
         </tr>
       </thead>
       <tbody>${approvalRows || `<tr><td colspan="5" style="padding:6px;border:1px solid #cbd5e1;">Pending approvals</td></tr>`}</tbody>
     </table>
 
-    <h3 style="font-size:14px;color:#1e40af;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:25px;">2. Notes</h3>
-    <div style="margin-bottom:20px;">${noteBlocks || '<p style="font-size:12px;color:#64748b;">No notes recorded.</p>'}</div>
+    <h3 style="font-size:13px;color:#002b5c;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:18px;">3. Table of Contents (Correspondence / PUC / DFA)</h3>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:10.5px;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Page</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Type</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Document Name</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">DFA Status</th>
+        </tr>
+      </thead>
+      <tbody>${tocRows || `<tr><td colspan="4" style="padding:6px;border:1px solid #cbd5e1;">No correspondence attached</td></tr>`}</tbody>
+    </table>
 
-    <div style="margin-top:30px;padding-top:15px;border-top:1px solid #cbd5e1;font-size:10px;color:#64748b;display:flex;justify-content:space-between;">
-      <span>Compiled on: ${esc(new Date().toLocaleString())}</span>
-      <span>Document System</span>
+    <h3 style="font-size:13px;color:#002b5c;border-bottom:2px solid #93c5fd;padding-bottom:4px;margin-top:18px;">4. File Movement Trail</h3>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:10.5px;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">#</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Action</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Movement</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Remarks</th>
+          <th style="padding:6px;text-align:left;border:1px solid #cbd5e1;">Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>${movementRows || `<tr><td colspan="5" style="padding:6px;border:1px solid #cbd5e1;">No movements recorded</td></tr>`}</tbody>
+    </table>
+
+    <div style="margin-top:20px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:10px;color:#64748b;display:flex;justify-content:space-between;">
+      <span>Generated: ${esc(new Date().toLocaleString())}</span>
+      <span>e-Office DMS · Official File Docket</span>
     </div>
   `;
 
@@ -160,7 +222,7 @@ export async function generateFilePDFReport(file) {
     }
 
     const safeRefNo = String(file.refNo || 'report').replace(/[<>:"/\\|?*]+/g, '_');
-    pdf.save(`File_Report_${safeRefNo}.pdf`);
+    pdf.save(`eOffice_Docket_${safeRefNo}.pdf`);
   } catch (err) {
     console.error('PDF Export Error:', err);
     throw new Error('PDF export failed');
@@ -169,90 +231,107 @@ export async function generateFilePDFReport(file) {
   }
 }
 
-/** Notes-only PDF: each note (#1, #2, ...) followed by all of its replies together. */
+/** Green Sheet PDF: authentic NIC e-Office Green Sheet look with red margin line & e-Sign hashes. */
 export async function generateNotesSheetPDF(file) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = 210;
   const pageHeight = 297;
-  const margin = 18;
-  const maxWidth = pageWidth - margin * 2;
-  const state = { y: margin };
+  const leftMarginRule = 24;
+  const margin = 28;
+  const rightMargin = 16;
+  const maxWidth = pageWidth - margin - rightMargin;
+  const state = { y: 18 };
+
+  const paintGreenSheetBackground = () => {
+    pdf.setFillColor(235, 247, 236);
+    pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+    pdf.setDrawColor(220, 38, 38);
+    pdf.setLineWidth(0.35);
+    pdf.line(leftMarginRule, 10, leftMarginRule, pageHeight - 10);
+  };
+
+  paintGreenSheetBackground();
 
   const ensureSpace = (needed) => {
-    if (state.y + needed <= pageHeight - margin) return;
+    if (state.y + needed <= pageHeight - 18) return;
     pdf.addPage();
-    state.y = margin;
+    paintGreenSheetBackground();
+    state.y = 18;
     pdf.setFont('helvetica', 'italic');
-    pdf.setFontSize(9);
-    pdf.setTextColor(100, 116, 139);
-    const cont = pdf.splitTextToSize(`${file.subject} (continued)`, maxWidth);
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(22, 101, 52);
+    const cont = pdf.splitTextToSize(`${file.eFileNo || file.refNo} — ${file.subject} (contd.)`, maxWidth);
     pdf.text(cont, margin, state.y);
-    state.y += cont.length * 4.5 + 6;
-    pdf.setDrawColor(226, 232, 240);
-    pdf.line(margin, state.y - 3, pageWidth - margin, state.y - 3);
+    state.y += cont.length * 4 + 5;
+    pdf.setDrawColor(187, 247, 208);
+    pdf.line(margin, state.y - 2, pageWidth - rightMargin, state.y - 2);
     pdf.setTextColor(15, 23, 42);
   };
 
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(16);
-  pdf.setTextColor(15, 23, 42);
-  const titleLines = pdf.splitTextToSize(file.subject || 'Untitled subject', maxWidth);
-  pdf.text(titleLines, margin, state.y);
-  state.y += titleLines.length * 7 + 4;
-
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.5);
-  pdf.setTextColor(71, 85, 105);
-  pdf.text(`Noting Sheet · ${file.refNo || ''}`, margin, state.y);
+  pdf.setFontSize(10);
+  pdf.setTextColor(22, 101, 52);
+  pdf.text('e-OFFICE · GREEN NOTE SHEET', margin, state.y);
   state.y += 6;
 
-  pdf.setDrawColor(37, 99, 235);
-  pdf.setLineWidth(0.6);
-  pdf.line(margin, state.y, pageWidth - margin, state.y);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(14);
+  pdf.setTextColor(15, 23, 42);
+  const titleLines = pdf.splitTextToSize(file.subject || 'Untitled File', maxWidth);
+  pdf.text(titleLines, margin, state.y);
+  state.y += titleLines.length * 6.5 + 2;
+
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(9);
+  pdf.setTextColor(51, 65, 85);
+  pdf.text(`eFile No: ${file.eFileNo || file.refNo || ''}   |   Ref: ${file.refNo || ''}`, margin, state.y);
+  state.y += 5;
+
+  pdf.setDrawColor(22, 101, 52);
+  pdf.setLineWidth(0.5);
+  pdf.line(margin, state.y, pageWidth - rightMargin, state.y);
   state.y += 8;
 
-  const rootNotes = (file.notes || []).filter((n) => !n.parentId);
+  const rootNotes = (file.notes || []).filter((n) => !n.parentId && n.status !== 'YELLOW');
 
   if (!rootNotes.length) {
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(11);
-    pdf.setTextColor(100, 116, 139);
-    pdf.text('No notes have been recorded on this file.', margin, state.y);
+    pdf.setTextColor(71, 85, 105);
+    pdf.text('No confirmed Green Notes recorded on this file.', margin, state.y);
   } else {
     const renderNote = (note, depth, label) => {
-      const indent = Math.min(depth, 4) * 6;
+      if (note.status === 'YELLOW') return;
+      const indent = Math.min(depth, 4) * 5;
       const x = margin + indent;
       const width = maxWidth - indent;
 
-      const author = note.author?.name || 'Unknown';
+      const author = note.author?.name || 'Officer';
       const role = (note.author?.role || '').replace(/_/g, ' ');
       const headerLine = pdf.splitTextToSize(
         `${label} · ${author}${role ? ` (${role})` : ''} · ${fmt(note.createdAt)}`,
         width
       );
       const parsed = parseNoteContent(note.content);
-      const parsedTitleLines = parsed.title ? pdf.splitTextToSize(`Title: ${parsed.title}`, width) : [];
+      const parsedTitleLines = parsed.title ? pdf.splitTextToSize(`Heading: ${parsed.title}`, width) : [];
       const bodyLines = pdf.splitTextToSize(parsed.body || '(empty note)', width);
-      const sentToLine = note.sentTo ? pdf.splitTextToSize(`To: ${note.sentTo}`, width) : [];
-      const attLine = (note.attachments || []).length
-        ? pdf.splitTextToSize(`Attachments: ${note.attachments.map((a) => a.filename).join(', ')}`, width)
-        : [];
+      const sentToLine = note.sentTo ? pdf.splitTextToSize(`Marked to: ${note.sentTo}`, width) : [];
+      const hashLine = note.contentHash ? [`Digitally Verified · e-Sign #${note.contentHash.slice(0, 12)}`] : [];
 
       const blockH =
-        2 +
         headerLine.length * 4.5 +
         (parsedTitleLines.length ? parsedTitleLines.length * 4.8 + 2 : 0) +
         bodyLines.length * 5 +
-        (sentToLine.length ? sentToLine.length * 4.4 + 2 : 0) +
-        (attLine.length ? attLine.length * 4.2 : 0) +
-        8;
+        (sentToLine.length ? sentToLine.length * 4.2 + 2 : 0) +
+        (hashLine.length ? 5 : 0) +
+        10;
 
       ensureSpace(blockH);
 
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(10);
-      pdf.setTextColor(30, 64, 175);
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(21, 128, 61);
       pdf.text(headerLine, x, state.y);
       state.y += headerLine.length * 4.5 + 2;
 
@@ -265,32 +344,32 @@ export async function generateNotesSheetPDF(file) {
       }
 
       pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(11);
+      pdf.setFontSize(10.5);
       pdf.setTextColor(15, 23, 42);
       pdf.text(bodyLines, x, state.y);
       state.y += bodyLines.length * 5 + 2;
 
       if (sentToLine.length) {
         pdf.setFont('helvetica', 'italic');
-        pdf.setFontSize(9);
+        pdf.setFontSize(8.5);
         pdf.setTextColor(71, 85, 105);
         pdf.text(sentToLine, x, state.y);
-        state.y += sentToLine.length * 4.4 + 2;
+        state.y += sentToLine.length * 4.2 + 2;
       }
 
-      if (attLine.length) {
-        pdf.setFont('helvetica', 'italic');
-        pdf.setFontSize(9);
-        pdf.setTextColor(71, 85, 105);
-        pdf.text(attLine, x, state.y);
-        state.y += attLine.length * 4.2;
+      if (hashLine.length) {
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8);
+        pdf.setTextColor(22, 101, 52);
+        pdf.text(hashLine[0], x, state.y);
+        state.y += 5;
       }
 
-      state.y += 3;
-      pdf.setDrawColor(241, 245, 249);
+      state.y += 2;
+      pdf.setDrawColor(187, 247, 208);
       pdf.setLineWidth(0.3);
-      pdf.line(x, state.y, pageWidth - margin, state.y);
-      state.y += 4;
+      pdf.line(x, state.y, pageWidth - rightMargin, state.y);
+      state.y += 5;
     };
 
     const renderReplies = (replies, depth) => {
@@ -303,29 +382,17 @@ export async function generateNotesSheetPDF(file) {
     rootNotes.forEach((note, index) => {
       renderNote(note, 0, `Note #${index + 1}`);
       renderReplies(note.replies || [], 1);
-
-      if (index < rootNotes.length - 1) {
-        state.y += 5;
-        ensureSpace(2);
-        pdf.setDrawColor(203, 213, 225);
-        pdf.setLineWidth(0.4);
-        pdf.line(margin, state.y, pageWidth - margin, state.y);
-        state.y += 5;
-      }
     });
   }
 
-  state.y = Math.max(state.y, margin + 6);
-  ensureSpace(8);
-  state.y = pageHeight - margin;
   pdf.setFont('helvetica', 'italic');
-  pdf.setFontSize(9);
-  pdf.setTextColor(100, 116, 139);
-  pdf.text(`Document System · ${file.refNo || ''}`, margin, state.y);
+  pdf.setFontSize(8.5);
+  pdf.setTextColor(22, 101, 52);
+  pdf.text(`e-Office Green Note Sheet · ${file.eFileNo || file.refNo || ''}`, margin, pageHeight - 10);
 
-  const safeName = String(file.subject || file.refNo || 'notes')
+  const safeName = String(file.refNo || file.subject || 'notes')
     .replace(/[<>:"/\\|?*]+/g, ' ')
     .trim()
     .slice(0, 60);
-  pdf.save(`DMS_Notes_${safeName}.pdf`);
+  pdf.save(`eOffice_GreenSheet_${safeName}.pdf`);
 }

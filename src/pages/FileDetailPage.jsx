@@ -27,7 +27,7 @@ import {
   CheckCircle2,
   BookOpen,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, fetchAttachment } from '../lib/api';
 import { EVENT_NAMES } from '../lib/events';
 import { connectSocket, getSocket } from '../lib/socket';
 import { useAuth } from '../context/AuthContext';
@@ -548,6 +548,24 @@ export default function FileDetailPage() {
     }
   };
 
+  const handleDownloadAttachment = async (att) => {
+    if (!att?.fileUrl) return;
+    try {
+      const res = await fetchAttachment(att.fileUrl);
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = att.filename || 'document';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(href);
+    } catch (err) {
+      toast(err.message || 'Could not download attachment', 'error');
+    }
+  };
+
   const activeDocIndex = visibleRightDocs.findIndex((d) => d.id === activeAttachment?.id);
   const stepPreviewDoc = (delta) => {
     if (!visibleRightDocs.length) return;
@@ -797,7 +815,7 @@ export default function FileDetailPage() {
                 </button>
               </div>
 
-              {user?.role !== 'STAFF' && (
+              {user?.role !== 'STAFF' ? (
                 <div>
                   <label htmlFor="fwd-recipient" className="field-label" style={{ fontSize: '0.74rem' }}>
                     Forward / Mark to Officer (optional)
@@ -820,6 +838,11 @@ export default function FileDetailPage() {
                       <option key={o.id} value={recipientValue(o)}>{recipientValue(o)}</option>
                     ))}
                   </select>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.72rem', color: '#854d0e', fontWeight: 600 }}>
+                  Confirming sends note to your Section / Department Head:{' '}
+                  <strong>{users.find((u) => u.role === 'DEPT_HEAD' && u.deptId === user?.deptId)?.name || 'Department Head'}</strong>
                 </div>
               )}
 
@@ -1204,7 +1227,9 @@ export default function FileDetailPage() {
                         <th style={{ width: 68 }}>Type</th>
                         <th>Table of Contents · ಪತ್ರಗಳ ಪಟ್ಟಿ</th>
                         <th style={{ width: 68 }}>Size</th>
-                        {rightTab === 'dfa' && <th style={{ width: 145, textAlign: 'right' }}>DFA Action</th>}
+                        <th style={{ width: rightTab === 'dfa' ? 175 : 44, textAlign: 'right' }}>
+                          {rightTab === 'dfa' ? 'DFA / Download' : 'Save'}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1249,34 +1274,45 @@ export default function FileDetailPage() {
                               )}
                             </td>
                             <td style={{ color: 'var(--text-light)', whiteSpace: 'nowrap' }}>{formatBytes(attachment.sizeBytes)}</td>
-                            {rightTab === 'dfa' && (
-                              <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                                {['DEPT_HEAD', 'CEO'].includes(user?.role) && attachment.dfaStatus !== 'APPROVED' ? (
-                                  <div style={{ display: 'inline-flex', gap: '0.25rem' }}>
-                                    <button
-                                      type="button"
-                                      disabled={dfaBusyId === attachment.id}
-                                      onClick={() => handleDfaDecision(attachment.id, 'approve')}
-                                      className="btn btn-success btn-sm"
-                                      style={{ padding: '0.12rem 0.4rem', fontSize: '0.64rem', height: 'auto' }}
-                                    >
-                                      <CheckCircle2 size={10} /> Approve DFA
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={dfaBusyId === attachment.id}
-                                      onClick={() => handleDfaDecision(attachment.id, 'return')}
-                                      className="btn btn-danger btn-sm"
-                                      style={{ padding: '0.12rem 0.35rem', fontSize: '0.64rem', height: 'auto' }}
-                                    >
-                                      Return
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>{attachment.dfaApprovedBy || '—'}</span>
+                            <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                {rightTab === 'dfa' && (
+                                  ['DEPT_HEAD', 'CEO'].includes(user?.role) && attachment.dfaStatus !== 'APPROVED' ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={dfaBusyId === attachment.id}
+                                        onClick={() => handleDfaDecision(attachment.id, 'approve')}
+                                        className="btn btn-success btn-sm"
+                                        style={{ padding: '0.12rem 0.4rem', fontSize: '0.64rem', height: 'auto' }}
+                                      >
+                                        <CheckCircle2 size={10} /> Approve DFA
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={dfaBusyId === attachment.id}
+                                        onClick={() => handleDfaDecision(attachment.id, 'return')}
+                                        className="btn btn-danger btn-sm"
+                                        style={{ padding: '0.12rem 0.35rem', fontSize: '0.64rem', height: 'auto' }}
+                                      >
+                                        Return
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <span style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>{attachment.dfaApprovedBy || '—'}</span>
+                                  )
                                 )}
-                              </td>
-                            )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadAttachment(attachment)}
+                                  className="btn btn-ghost btn-sm"
+                                  title={`Download ${attachment.filename}`}
+                                  style={{ padding: '0.15rem 0.3rem', height: 'auto' }}
+                                >
+                                  <Download size={13} />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
