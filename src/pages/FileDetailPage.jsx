@@ -92,6 +92,7 @@ export default function FileDetailPage() {
   const [editingDraft, setEditingDraft] = useState(null);
   const [forwardRecipient, setForwardRecipient] = useState('');
   const [noteModal, setNoteModal] = useState(false);
+  const [noteMode, setNoteMode] = useState('green');
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteSearch, setNoteSearch] = useState('');
 
@@ -302,12 +303,28 @@ export default function FileDetailPage() {
   const openDraftEditor = (note) => {
     const parsed = parseNoteContent(note.content);
     setEditingDraft(note);
+    setNoteMode('yellow');
     setNewNoteTitle(parsed.title || '');
     setNewNoteText(parsed.body || '');
     const recipient = users.find((candidate) => candidate.id === note.recipientId);
     setForwardRecipient(recipient ? recipientValue(recipient) : '');
     setConfirmDeptIds([]);
     setNewNoteAttachments([]);
+    setNoteModal(true);
+  };
+
+  const openNoteComposer = (mode = 'green') => {
+    if (noteModal && !editingDraft && noteMode === mode) {
+      setNoteModal(false);
+      return;
+    }
+    setEditingDraft(null);
+    setNoteMode(mode);
+    setConfirmDeptIds([]);
+    setNewNoteTitle('');
+    setNewNoteText('');
+    setNewNoteAttachments([]);
+    setForwardRecipient('');
     setNoteModal(true);
   };
 
@@ -750,7 +767,7 @@ export default function FileDetailPage() {
               </h2>
               <span className="note-sheet-count">{noteEntries.length}</span>
             </div>
-            <div className="efile-notes-tools">
+            <div className="efile-notes-tools" style={{ flexWrap: 'wrap' }}>
               {noteEntries.length > 2 && (
                 <input
                   type="search"
@@ -758,29 +775,35 @@ export default function FileDetailPage() {
                   placeholder="Search Green Notes..."
                   value={noteSearch}
                   onChange={(e) => setNoteSearch(e.target.value)}
+                  style={{ flex: '1 1 140px' }}
                 />
               )}
-              <button
-                type="button"
-                disabled={!isCurrentHolder}
-                title={!isCurrentHolder ? 'Only the current file holder can write a note' : 'Write a Green or Yellow Draft Note'}
-                onClick={() => {
-                  if (noteModal && !editingDraft) {
-                    setNoteModal(false);
-                    return;
-                  }
-                  setEditingDraft(null);
-                  setConfirmDeptIds([]);
-                  setNewNoteTitle('');
-                  setNewNoteText('');
-                  setNewNoteAttachments([]);
-                  setForwardRecipient('');
-                  setNoteModal(true);
-                }}
-                className="btn btn-success btn-sm"
-              >
-                <PenLine size={14} /> Write Note
-              </button>
+              <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+                <button
+                  type="button"
+                  disabled={!isCurrentHolder}
+                  title={!isCurrentHolder ? 'Only the current file holder can write a note' : 'Add a confirmed Green Note to the Note Sheet'}
+                  onClick={() => openNoteComposer('green')}
+                  className="btn btn-success btn-sm"
+                >
+                  <PenLine size={13} /> Add Green Note
+                </button>
+                <button
+                  type="button"
+                  disabled={!isCurrentHolder}
+                  title={!isCurrentHolder ? 'Only the current file holder can write a note' : 'Add a private Yellow Draft Note'}
+                  onClick={() => openNoteComposer('yellow')}
+                  className="btn btn-sm"
+                  style={{
+                    background: '#fef9c3',
+                    border: '1px solid #eab308',
+                    color: '#854d0e',
+                    fontWeight: 700,
+                  }}
+                >
+                  <FileText size={13} /> Add Yellow Note
+                </button>
+              </div>
             </div>
           </div>
 
@@ -791,18 +814,22 @@ export default function FileDetailPage() {
               style={{
                 margin: '0.75rem 1rem 0',
                 padding: '0.9rem',
-                borderRadius: 10,
-                background: '#fefce8',
-                border: '1.5px solid #eab308',
+                borderRadius: 8,
+                background: noteMode === 'yellow' ? '#fefce8' : '#f0fdf4',
+                border: noteMode === 'yellow' ? '1.5px solid #eab308' : '1.5px solid #16a34a',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.65rem',
-                boxShadow: '0 4px 12px rgba(202, 138, 4, 0.12)',
+                boxShadow: noteMode === 'yellow' ? '0 4px 12px rgba(202, 138, 4, 0.12)' : '0 4px 12px rgba(22, 163, 74, 0.12)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <strong style={{ fontSize: '0.82rem', color: '#854d0e' }}>
-                  {editingDraft ? 'Edit Yellow Note Draft' : 'New e-Office Note (ಹೊಸ ಟಿಪ್ಪಣಿ)'}
+                <strong style={{ fontSize: '0.82rem', color: noteMode === 'yellow' ? '#854d0e' : '#166534' }}>
+                  {editingDraft
+                    ? 'Edit Yellow Note Draft · ಹಳದಿ ಟಿಪ್ಪಣಿ ತಿದ್ದುಪಡಿ'
+                    : noteMode === 'yellow'
+                      ? 'Add Yellow Note (Private Draft) · ಹಳದಿ ಟಿಪ್ಪಣಿ'
+                      : 'Add Green Note · ಹಸಿರು ಟಿಪ್ಪಣಿ'}
                 </strong>
                 <button
                   type="button"
@@ -973,7 +1000,7 @@ export default function FileDetailPage() {
           <div className="efile-note-list">
             {filteredNotes.length === 0 && (
               <p className="note-empty">
-                {rootNotes.length === 0 ? <>No notes on the Green Sheet yet. Click <strong>Write Note</strong> to add one.</> : 'No notes match your search.'}
+                {rootNotes.length === 0 ? <>No notes on the Green Sheet yet. Click <strong>Add Green Note</strong> or <strong>Add Yellow Note</strong> to begin.</> : 'No notes match your search.'}
               </p>
             )}
             {filteredNotes.map(({ note, depth }, noteIdx) => {
@@ -1004,6 +1031,7 @@ export default function FileDetailPage() {
                     }
                   }}
                 >
+                  <span className="efile-note-margin-num" aria-hidden="true">#{noteIdx + 1}</span>
                   <div className="efile-note-meta">
                     <span className={`note-num-badge${depth ? ' reply-badge' : ''}`}>Note #{noteIdx + 1}</span>
                     {depth > 0 && <span className="efile-note-reply-label">Reply</span>}
@@ -1223,12 +1251,13 @@ export default function FileDetailPage() {
                   <table className="nic-toc-table">
                     <thead>
                       <tr>
+                        <th style={{ width: 38 }}>Sl.</th>
                         <th style={{ width: 52 }}>Pg</th>
-                        <th style={{ width: 68 }}>Type</th>
+                        <th style={{ width: 64 }}>Type</th>
                         <th>Table of Contents · ಪತ್ರಗಳ ಪಟ್ಟಿ</th>
-                        <th style={{ width: 68 }}>Size</th>
+                        <th style={{ width: 64 }}>Size</th>
                         <th style={{ width: rightTab === 'dfa' ? 175 : 44, textAlign: 'right' }}>
-                          {rightTab === 'dfa' ? 'DFA / Download' : 'Save'}
+                          {rightTab === 'dfa' ? 'DFA / Save' : 'Save'}
                         </th>
                       </tr>
                     </thead>
@@ -1241,6 +1270,7 @@ export default function FileDetailPage() {
                             className={`nic-toc-row ${isActive ? 'is-active' : ''}`}
                             onClick={() => setActiveAttachment(attachment)}
                           >
+                            <td style={{ fontWeight: 700, color: 'var(--text-light)' }}>{idx + 1}.</td>
                             <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                               Pg.{attachment.pageOrder || idx + 1}
                             </td>

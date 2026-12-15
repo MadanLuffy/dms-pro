@@ -43,9 +43,9 @@ async function main() {
 
   // 4. Add a note
   step = 'add-note';
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Write Note')), { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Add Green Note')), { timeout: 15000 });
   await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Write Note'));
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Add Green Note'));
     btn.click();
   });
   await page.waitForSelector('#note-text', { timeout: 10000 });

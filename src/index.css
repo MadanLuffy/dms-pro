@@ -874,29 +874,46 @@ input:focus {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: var(--text-sm);
+  font-size: 0.78rem;
 }
 
 .data-table thead tr {
-  background: var(--bg-subtle);
-  color: var(--text-light);
-  font-size: var(--text-xs);
+  background: #e9eff6;
+  color: #0f2942;
+  font-size: 0.69rem;
   text-transform: uppercase;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.04em;
 }
 
 .data-table th {
-  padding: 0.7rem 1rem;
-  font-weight: 700;
+  padding: 0.48rem 0.72rem;
+  font-weight: 800;
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--bg-subtle);
+  background: #e9eff6;
+  border-bottom: 1.5px solid #cbd5e1;
 }
 
 .data-table td {
-  padding: 0.8rem 1rem;
+  padding: 0.46rem 0.72rem;
   border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: rgba(248, 250, 252, 0.55);
+}
+
+[data-theme='dark'] .data-table thead tr,
+[data-theme='dark'] .data-table th {
+  background: #132230;
+  color: #cbd5e1;
+  border-bottom-color: #263a4f;
+}
+
+[data-theme='dark'] .data-table tbody tr:nth-child(even) {
+  background: rgba(15, 27, 40, 0.45);
 }
 
 .data-table tbody tr {
@@ -1388,21 +1405,46 @@ input:focus {
   min-height: 0;
   max-height: min(76vh, 840px);
   overflow-y: auto;
-  padding: 0.75rem 1.05rem 1.25rem 3.45rem;
+  padding: 0.75rem 1.05rem 1.25rem 3.85rem;
   display: flex;
   flex-direction: column;
   gap: 0;
-  background-color: #e9f6ea;
-  background-image: linear-gradient(
-    to right,
-    transparent 42px,
-    rgba(220, 38, 38, 0.34) 42px,
-    rgba(220, 38, 38, 0.34) 43.5px,
-    transparent 43.5px
-  );
+  background-color: #e6f4e7;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 46px,
+      rgba(220, 38, 38, 0.42) 46px,
+      rgba(220, 38, 38, 0.42) 47.5px,
+      rgba(220, 38, 38, 0.16) 49.5px,
+      rgba(220, 38, 38, 0.16) 50.5px,
+      transparent 50.5px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 27px,
+      rgba(22, 101, 52, 0.07) 27px,
+      rgba(22, 101, 52, 0.07) 28px
+    );
+  position: relative;
+}
+
+.efile-note-margin-num {
+  position: absolute;
+  left: -3.3rem;
+  top: 0.85rem;
+  width: 2.65rem;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #b91c1c;
+  user-select: none;
 }
 
 .note-item.efile-note-entry {
+  position: relative;
   cursor: pointer;
   padding: 0.8rem 0.35rem 0.9rem;
   gap: 0.5rem;

@@ -112,8 +112,8 @@ async function main() {
 
   // Save and remove a private Yellow draft before confirming the file note.
   step = 'save-delete-draft';
-  await pageA.waitForFunction(() => document.body.textContent.includes('Write Note'), { timeout: 20000, polling: 200 });
-  await clickByText(pageA, 'Write Note');
+  await pageA.waitForFunction(() => document.body.textContent.includes('Add Yellow Note'), { timeout: 20000, polling: 200 });
+  await clickByText(pageA, 'Add Yellow Note');
   await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
   await setValue(pageA, '#note-text', 'Temporary draft note to test deletion.');
   await clickByText(pageA, 'Save Draft');
@@ -136,7 +136,7 @@ async function main() {
 
   // 2. Open the note composer, save a draft, then edit and confirm it.
   step = 'compose-note';
-  await clickByText(pageA, 'Write Note');
+  await clickByText(pageA, 'Add Green Note');
   await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
   const fwdSel = await pageA.$('#fwd-recipient');
   if (fwdSel) await pageA.select('#fwd-recipient', 'Sunil Verma (DEPT HEAD - Information Technology)');
