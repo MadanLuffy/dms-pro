@@ -156,7 +156,7 @@ async function main() {
   await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
   await clickByText(pageA, 'Confirm Note & Send');
   await pageA.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
-  await pageA.waitForFunction(() => document.body.textContent.includes('GREEN · LOCKED'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('e-Sign #'), { timeout: 10000, polling: 200 });
   const confirmedNoteId = await pageA.$eval('[data-testid="note-card"]', (card) => card.dataset.noteId);
   const integrityCheck = await pageA.evaluate(async ({ fileId, noteId }) => {
     const response = await fetch(`/api/files/${fileId}`);

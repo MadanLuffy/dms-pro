@@ -829,7 +829,7 @@ export default function FileDetailPage() {
               <span className="note-sheet-count">{noteEntries.length}</span>
             </div>
             <div className="efile-notes-tools" style={{ flexWrap: 'wrap' }}>
-              {noteEntries.length > 2 && (
+              {noteEntries.length > 4 && (
                 <input
                   type="search"
                   aria-label="Search notes"
@@ -933,18 +933,6 @@ export default function FileDetailPage() {
                   <strong>{users.find((u) => u.role === 'DEPT_HEAD' && u.deptId === user?.deptId)?.name || 'Department Head'}</strong>
                 </div>
               )}
-
-              <div>
-                <input
-                  id="note-title"
-                  className="field-control"
-                  type="text"
-                  placeholder="Note Heading (optional)"
-                  value={newNoteTitle}
-                  onChange={(e) => setNewNoteTitle(e.target.value)}
-                  style={{ fontWeight: 600, height: 34, fontSize: '0.82rem' }}
-                />
-              </div>
 
               <div>
                 <textarea
@@ -1083,15 +1071,14 @@ export default function FileDetailPage() {
                   }}
                 >
                   <span className="efile-note-margin-num" aria-hidden="true">#{noteIdx + 1}</span>
-                  <div className="efile-note-meta">
-                    <span className="note-num-badge">Note #{noteIdx + 1}</span>
-                    {isYellow && <span className="efile-note-draft-badge">YELLOW · DRAFT</span>}
-                    {note.status === 'GREEN' && <span className="efile-note-locked-badge">GREEN · LOCKED</span>}
-                    <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time>
-                  </div>
+                  {isYellow && (
+                    <div className="efile-note-meta">
+                      <span className="efile-note-draft-badge">YELLOW · DRAFT</span>
+                      <span className="efile-note-draft-hint">Private draft · only you can see this</span>
+                    </div>
+                  )}
                   {parsed.title && <h3 className="note-title-heading">{noteTitle}</h3>}
                   <p className="note-item-body">{parsed.body || noteTitle}</p>
-                  {note.sentTo && <div className="efile-note-recipient">Marked to: {note.sentTo}</div>}
                   {note.attachments?.length > 0 && (
                     <div className="chip-group efile-note-attachments">
                       {note.attachments.map((attachment) => (
@@ -1108,15 +1095,10 @@ export default function FileDetailPage() {
                       ))}
                     </div>
                   )}
-                  <div className="efile-note-actions">
-                    {isYellow && note.author?.id === user?.id ? (
-                      <span className="efile-note-draft-hint">Private Yellow Note · only you can see this</span>
-                    ) : note.author?.id === user?.id && (
-                      note.seenByHead
-                        ? <span className="office-seen-badge"><Check size={11} /> Seen by Head</span>
-                        : <span className="office-unseen-badge">Unseen by Head</span>
-                    )}
-                    <div className="office-note-side">
+
+                  {/* Classic NIC e-Office Bottom Sign-off Block */}
+                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                       {isYellow && note.author?.id === user?.id && (
                         <>
                           <button
@@ -1140,9 +1122,9 @@ export default function FileDetailPage() {
                         <button
                           type="button"
                           onClick={() => handleReferNote(noteIdx + 1)}
-                          className="btn btn-secondary btn-sm"
-                          title={`Add a follow-up Green Note referencing Note #${noteIdx + 1}`}
-                          style={{ padding: '0.16rem 0.5rem', fontSize: '0.7rem', height: 'auto' }}
+                          className="btn btn-ghost btn-sm"
+                          title={`Cite Note #${noteIdx + 1} in a new Green Note`}
+                          style={{ padding: '0.12rem 0.45rem', fontSize: '0.7rem', height: 'auto', color: '#166534', border: '1px solid rgba(22, 101, 52, 0.28)' }}
                         >
                           <PenLine size={11} /> Refer Note #{noteIdx + 1}
                         </button>
@@ -1158,16 +1140,28 @@ export default function FileDetailPage() {
                         </button>
                       )}
                     </div>
-                  </div>
-                  <div className="efile-note-signature" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {note.contentHash ? (
-                      <span style={{ fontSize: '0.64rem', color: '#15803d', fontFamily: 'var(--font-mono)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <ShieldCheck size={11} /> e-Sign #{note.contentHash.slice(0, 8)}
-                      </span>
-                    ) : <span />}
-                    <span>
-                      <strong>{note.author?.name}</strong> ({roleLabel(note.author?.role)})
-                    </span>
+
+                    <div style={{ textAlign: 'right', marginLeft: 'auto', lineHeight: 1.3 }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#14532d' }}>
+                        {note.author?.name} <span style={{ fontWeight: 500, color: '#3f6950', fontSize: '0.7rem' }}>({roleLabel(note.author?.role)})</span>
+                      </div>
+                      <div style={{ fontSize: '0.67rem', color: '#3f6950', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time>
+                        {note.contentHash && (
+                          <span style={{ fontFamily: 'var(--font-mono)', color: '#15803d', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                            · <ShieldCheck size={10} /> e-Sign #{note.contentHash.slice(0, 8)}
+                          </span>
+                        )}
+                        {!isYellow && note.author?.id === user?.id && (
+                          <span style={{ color: note.seenByHead ? '#15803d' : '#b45309', fontWeight: 700 }}>
+                            · {note.seenByHead ? 'Seen by Head' : 'Unseen by Head'}
+                          </span>
+                        )}
+                      </div>
+                      {note.sentTo && (
+                        <div style={{ fontSize: '0.66rem', color: '#3f6950' }}>Marked to: {note.sentTo}</div>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
