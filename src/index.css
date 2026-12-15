@@ -1312,6 +1312,292 @@ input:focus {
   gap: 1.2rem;
 }
 
+.efile-workspace {
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 0;
+  min-height: 640px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.efile-notes-pane,
+.efile-documents-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.efile-notes-pane {
+  background: #edf7ef;
+  border-right: 1px solid #c8dfcc;
+}
+
+.efile-documents-pane {
+  background: var(--bg-surface);
+}
+
+.efile-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid rgba(22, 101, 52, 0.16);
+}
+
+.efile-pane-title-row,
+.efile-notes-tools,
+.efile-note-meta,
+.efile-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.efile-pane-title-row h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.efile-notes-pane .efile-pane-title-row h2 {
+  color: #166534;
+}
+
+.efile-notes-tools input {
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #b8d5be;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.efile-note-list {
+  min-height: 0;
+  max-height: min(76vh, 840px);
+  overflow-y: auto;
+  padding: 0.9rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: #e7f2e8;
+}
+
+.note-item.efile-note-entry {
+  cursor: pointer;
+  padding: 0.8rem 0.35rem 0.9rem;
+  gap: 0.5rem;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(22, 101, 52, 0.25) !important;
+  border-left: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  animation: none;
+  transform: none !important;
+}
+
+.note-item.efile-note-entry:hover {
+  background: rgba(255, 255, 255, 0.38) !important;
+  border-color: rgba(22, 101, 52, 0.32) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.note-item.efile-note-entry:focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 2px;
+}
+
+.note-item.efile-note-entry.is-reply {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+.efile-note-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+}
+
+.efile-note-meta time {
+  margin-left: auto;
+  color: var(--text-light);
+  font-size: 0.7rem;
+}
+
+.efile-note-recipient {
+  color: #3f6950;
+  font-size: 0.74rem;
+}
+
+.efile-note-reply-label {
+  color: #3f6950;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.efile-note-draft-badge,
+.efile-note-locked-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.efile-note-draft-badge {
+  color: #854d0e;
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.efile-note-locked-badge {
+  color: #166534;
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+.efile-note-draft-hint {
+  color: #854d0e;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.efile-note-attachments {
+  margin-top: 0.1rem;
+}
+
+.efile-note-actions {
+  margin-top: 0.1rem;
+}
+
+.efile-note-actions .office-note-side {
+  margin-left: auto;
+}
+
+.efile-note-signature {
+  align-self: flex-end;
+  padding-top: 0.25rem;
+  color: #3f6950;
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+[data-theme='dark'] .efile-note-draft-badge {
+  color: #fde68a;
+  background: #422006;
+  border-color: #854d0e;
+}
+
+[data-theme='dark'] .efile-note-locked-badge {
+  color: #86efac;
+  background: #052e16;
+  border-color: #166534;
+}
+
+[data-theme='dark'] .efile-note-draft-hint {
+  color: #fde68a;
+}
+
+.efile-documents-head {
+  border-bottom-color: var(--border-color);
+}
+
+.efile-active-document {
+  overflow: hidden;
+  color: var(--text-light);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.efile-document-rail {
+  display: flex;
+  gap: 0.45rem;
+  min-height: 52px;
+  padding: 0.55rem 0.75rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.efile-document-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  flex: 0 0 auto;
+  max-width: 210px;
+}
+
+.efile-document-chip > span {
+  padding-left: 0.5rem;
+  color: var(--text-light);
+  font-size: 0.65rem;
+}
+
+.efile-empty-documents {
+  align-self: center;
+  color: var(--text-light);
+  font-size: 0.78rem;
+}
+
+.efile-document-preview {
+  min-height: 500px;
+  height: min(76vh, 840px);
+  margin: 0.75rem;
+  flex: 1;
+}
+
+[data-theme='dark'] .efile-notes-pane {
+  background: #10291b;
+  border-right-color: #235a34;
+}
+
+[data-theme='dark'] .efile-note-list {
+  background: #10291b;
+}
+
+[data-theme='dark'] .note-item.efile-note-entry {
+  border-bottom-color: rgba(134, 239, 172, 0.22) !important;
+}
+
+[data-theme='dark'] .note-item.efile-note-entry:hover,
+[data-theme='dark'] .note-item.efile-note-entry.is-reply {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+[data-theme='dark'] .efile-pane-title-row h2 {
+  color: #86efac;
+}
+
+[data-theme='dark'] .efile-notes-tools input {
+  border-color: #356447;
+  background: rgba(5, 20, 12, 0.72);
+}
+
+[data-theme='dark'] .efile-note-recipient {
+  color: #a7d6b3;
+}
+
 .preview-shell {
   position: relative;
   border: 1px solid var(--border-card);
@@ -3041,9 +3327,146 @@ input:focus {
   gap: 0.6rem;
 }
 
+/* ============================================================
+   NIC e-Office Left Navigation Rail & Workspace Shell
+   ============================================================ */
+.eoffice-body-shell {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+}
+
+.eoffice-sidebar {
+  width: 238px;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-color);
+  padding: 0.9rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.eoffice-sidebar-cta {
+  padding-bottom: 0.25rem;
+}
+
+.eoffice-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.eoffice-nav-heading {
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-light);
+  padding: 0.2rem 0.55rem 0.3rem;
+}
+
+.eoffice-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.46rem 0.6rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.eoffice-nav-item:hover {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+.eoffice-nav-item.is-active {
+  background: var(--primary-light);
+  color: var(--primary-deep);
+  border-color: var(--border-accent);
+  font-weight: 700;
+}
+
+.eoffice-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.eoffice-nav-label small {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 500;
+  color: var(--text-light);
+  line-height: 1.1;
+}
+
+.eoffice-nav-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.08rem 0.45rem;
+  border-radius: 9999px;
+  background: var(--bg-muted);
+  color: var(--text-muted);
+}
+
+.eoffice-nav-badge.is-alert {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .eoffice-nav-item.is-active {
+  background: rgba(56, 178, 230, 0.15);
+  color: #7dd3fc;
+  border-color: rgba(56, 178, 230, 0.35);
+}
+
+[data-theme='dark'] .note-item.efile-note-entry.is-yellow-draft {
+  background: rgba(234, 179, 8, 0.12) !important;
+  border-color: rgba(234, 179, 8, 0.4) !important;
+}
+
+@media (max-width: 960px) {
+  .eoffice-body-shell {
+    flex-direction: column;
+  }
+  .eoffice-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+    padding: 0.65rem 0.85rem;
+  }
+  .eoffice-nav-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .eoffice-nav-heading {
+    width: 100%;
+    padding-bottom: 0.1rem;
+  }
+  .eoffice-nav-item {
+    width: auto;
+  }
+}
+
 /* 5. Print Styles for Government Docket & Registers */
 @media print {
   .app-header,
+  .eoffice-sidebar,
   .gov-topbar,
   .gov-navbar,
   .gov-flag-bar,

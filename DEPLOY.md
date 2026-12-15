@@ -29,7 +29,7 @@ npx prisma db push --schema=prisma/schema.postgresql.prisma
 NODE_ENV=production DATABASE_URL='postgresql://…' BOOTSTRAP_ADMIN_EMAIL=admin@your-org.com BOOTSTRAP_ADMIN_PASSWORD='…' node prisma/seed.js
 ```
 
-Indexes on `note.fileId`, `attachment.fileId`, `approvalMatrix.fileId`, and `auditLog.createdAt` are in both schemas.
+Indexes on `note.fileId`, `attachment.fileId`, `approvalMatrix.fileId`, `fileMovement.fileId`, and `auditLog.createdAt` are in both schemas.
 
 ## 2. Environment
 

@@ -72,17 +72,40 @@ export const api = {
       return request('/files', { method: 'POST', body: fd });
     },
     update: (id, payload) => request(`/files/${id}`, { method: 'PATCH', body: payload }),
+    forward: (id, payload) => request(`/files/${id}/forward`, { method: 'POST', body: payload }),
+    pullBack: (id, reason = '') => request(`/files/${id}/pull-back`, { method: 'POST', body: { reason } }),
+    park: (id, { park = true, reason = '' }) => request(`/files/${id}/park`, { method: 'POST', body: { park, reason } }),
+    uploadAttachments: (id, { docType = 'CORRESPONDENCE', attachments = [] }) => {
+      const fd = new FormData();
+      fd.append('docType', docType);
+      for (const file of attachments) fd.append('attachments', file);
+      return request(`/files/${id}/attachments`, { method: 'POST', body: fd });
+    },
+    decideDfa: (id, attachmentId, decision) =>
+      request(`/files/${id}/attachments/${attachmentId}/dfa`, { method: 'PATCH', body: { decision } }),
     remove: (id) => request(`/files/${id}`, { method: 'DELETE' }),
-    addNote: (id, { content, sentTo, attachments, confirmDeptIds }) => {
+    addNote: (id, { content, sentTo, recipientId, confirmDeptIds, attachments, action }) => {
       const fd = new FormData();
       fd.append('content', content);
       fd.append('sentTo', sentTo || '');
+      fd.append('action', action || 'confirm');
+      if (recipientId) fd.append('recipientId', recipientId);
       if (confirmDeptIds?.length) fd.append('confirmDeptIds', JSON.stringify(confirmDeptIds));
       if (attachments) {
         for (const file of attachments) fd.append('attachments', file);
       }
       return request(`/files/${id}/notes`, { method: 'POST', body: fd });
     },
+    updateNoteDraft: (id, noteId, { content, sentTo, recipientId, confirmDeptIds, attachments }) => {
+      const fd = new FormData();
+      fd.append('content', content);
+      fd.append('sentTo', sentTo || '');
+      fd.append('recipientId', recipientId || '');
+      fd.append('confirmDeptIds', JSON.stringify(confirmDeptIds || []));
+      for (const file of attachments || []) fd.append('attachments', file);
+      return request(`/files/${id}/notes/${noteId}`, { method: 'PATCH', body: fd });
+    },
+    confirmNoteDraft: (id, noteId) => request(`/files/${id}/notes/${noteId}/confirm`, { method: 'POST', body: {} }),
     addNoteAttachments: (id, noteId, attachments) => {
       const fd = new FormData();
       for (const file of attachments || []) fd.append('attachments', file);
@@ -101,6 +124,26 @@ export const api = {
       request(`/files/${id}/approvals`, { method: 'POST', body: { decision, approvalId, comments } }),
     removeAttachment: (fileId, attachmentId) => request(`/files/${fileId}/attachments/${attachmentId}`, { method: 'DELETE' }),
     deleteNote: (fileId, noteId) => request(`/files/${fileId}/notes/${noteId}`, { method: 'DELETE' }),
+  },
+  receipts: {
+    list: (params = {}) => {
+      const qs = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v && v !== 'ALL') qs.set(k, v);
+      });
+      const q = qs.toString();
+      return request(`/receipts${q ? `?${q}` : ''}`);
+    },
+    create: (payload) => {
+      const fd = new FormData();
+      Object.entries(payload).forEach(([k, v]) => {
+        if (v === undefined || v === null || v === '') return;
+        fd.append(k, v);
+      });
+      return request('/receipts', { method: 'POST', body: fd });
+    },
+    forward: (id, payload) => request(`/receipts/${id}/forward`, { method: 'PATCH', body: payload }),
+    putUp: (id, payload) => request(`/receipts/${id}/put-up`, { method: 'POST', body: payload }),
   },
   audit: {
     list: (params = {}) => {

@@ -30,12 +30,12 @@ async function main() {
   const rows = await page.$$eval('table tbody tr', (trs) => trs.length);
   console.log('FILE ROWS VISIBLE:', rows);
 
-  // 3. Open first file detail
-  step = 'open-file';
-  await page.evaluate(() => {
-    const tr = document.querySelector('table tbody tr');
-    if (tr) tr.click();
-  });
+  // 3. Create a file held by the CEO for the note workflow check.
+  step = 'create-file';
+  await page.goto(`${APP}/files/new`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#subject', { timeout: 15000 });
+  await page.type('#subject', `E2E CEO note ${Date.now() % 100000}`);
+  await page.evaluate(() => document.querySelector('form')?.requestSubmit());
   await page.waitForFunction(() => location.pathname.startsWith('/files/'), { timeout: 15000 });
   await new Promise((r) => setTimeout(r, 1500));
   const h1 = await page.$eval('h1', (el) => el.textContent);
@@ -51,7 +51,7 @@ async function main() {
   await page.waitForSelector('#note-text', { timeout: 10000 });
   await page.type('#note-text', 'E2E verification note');
   await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Send Note'));
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Confirm Note & Send'));
     if (btn) btn.click();
     else document.querySelector('form')?.requestSubmit();
   });

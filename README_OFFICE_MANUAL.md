@@ -26,6 +26,13 @@ To keep all files completely safe:
 2. It creates a safe timestamped copy of the database and all uploaded files in the `backups\` folder.
 3. You can also copy that folder to an external USB pen drive or external hard disk.
 
+### 3. Writing File Notes
+- **Save Draft** stores a private Yellow note. Only its author can view, edit, or delete it.
+- **Edit / Confirm** lets the author revise a draft, then **Confirm Note & Send** locks it as a Green note and routes the file to the selected officer.
+- Confirmed notes are immutable. The system stores a SHA-256 integrity hash for newly confirmed notes.
+- **Create File** submits the file. Any initial note entered there is treated as a confirmed Green note; use **Save Draft** from the file workspace when it should remain private and editable.
+- Note attachments stay with their note and do not appear in the main correspondence/document list.
+
 ---
 
 ## 🏢 Enterprise Departments Pre-Configured

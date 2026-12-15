@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FileText, Plus, Search, Shield, LogOut, ChevronDown, Settings, PhoneCall, Calendar, Clock, Building, Sparkles } from 'lucide-react';
+import { FileText, Plus, Search, Shield, LogOut, ChevronDown, Settings, Clock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getInitials, roleLabel } from '../utils/format';
 import { homePath, isAdmin } from '../utils/home';
@@ -37,6 +37,7 @@ export default function Header({ onOpenNewFile, searchQuery, setSearchQuery }) {
   if (!user) return null;
 
   const onFiles = location.pathname === '/files' || location.pathname.startsWith('/files/');
+  const onReceipts = location.pathname.startsWith('/receipts');
   const onAudit = location.pathname.startsWith('/audit');
   const onAdmin = location.pathname.startsWith('/admin');
   const onCreate = location.pathname === '/files/new';
@@ -88,16 +89,16 @@ export default function Header({ onOpenNewFile, searchQuery, setSearchQuery }) {
             </div>
             <div>
               <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-                DMS <span style={{ color: '#2563eb' }}>Pro</span>
+                DMS <span style={{ color: '#2563eb' }}>Pro</span> <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0b4f8a', background: '#e0f2fe', padding: '0.08rem 0.4rem', borderRadius: 4, marginLeft: 4 }}>e-Office</span>
               </div>
               <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', fontWeight: 600 }}>
-                Enterprise Document System
+                ಇ-ಕಚೇರಿ · Electronic File &amp; Dak System
               </div>
             </div>
           </button>
 
           {/* Navigation Links */}
-          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
             {adminUser ? (
               <button
                 type="button"
@@ -115,7 +116,15 @@ export default function Header({ onOpenNewFile, searchQuery, setSearchQuery }) {
                   className={`btn ${onFiles && !onCreate ? 'btn-primary' : 'btn-ghost'} btn-sm`}
                   style={{ fontWeight: 600 }}
                 >
-                  <FileText size={15} /> File Registry
+                  <FileText size={15} /> eFile Registry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/receipts')}
+                  className={`btn ${onReceipts ? 'btn-primary' : 'btn-ghost'} btn-sm`}
+                  style={{ fontWeight: 600 }}
+                >
+                  <Mail size={15} /> Dak / Receipt
                 </button>
                 <button
                   type="button"

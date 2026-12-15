@@ -6,12 +6,13 @@ import { FILE_STATUS, APPROVAL_STATUS, GATE, ACTIONS } from '../constants.js';
 import { fileInclude } from '../utils/fileView.js';
 import { httpError } from '../utils/httpError.js';
 import { txOptions } from '../utils/query.js';
+import { recordFileMovement } from '../utils/fileMovement.js';
 
 async function runDecision(tx, req, approvalId, decision, comments) {
   const approval = await tx.approvalMatrix.findUnique({
     where: { id: approvalId },
     include: {
-      file: { include: { targetDepts: true } },
+      file: { include: { targetDepts: true, creator: true } },
       department: true,
     },
   });
@@ -48,7 +49,19 @@ async function runDecision(tx, req, approvalId, decision, comments) {
     });
     await tx.subjectFile.update({
       where: { id: approval.fileId },
-      data: { status: FILE_STATUS.RETURNED },
+      data: {
+        status: FILE_STATUS.RETURNED,
+        holderId: approval.file.creatorId,
+        assignedOfficerId: approval.file.creatorId,
+      },
+    });
+    await recordFileMovement(tx, {
+      fileId: approval.fileId,
+      actor: req.user,
+      fromUser: req.user,
+      toUser: approval.file.creator,
+      action: 'RETURNED',
+      details: comments || 'Returned for revision',
     });
     return { kind: 'return', approval };
   }
@@ -78,10 +91,26 @@ async function runDecision(tx, req, approvalId, decision, comments) {
     newStatus = FILE_STATUS.CEO_REVIEW;
   }
 
+  let nextHolderPatch = {};
+  if (newStatus === FILE_STATUS.CEO_REVIEW) {
+    const ceoUser = await tx.user.findFirst({ where: { role: 'CEO' } });
+    if (ceoUser) {
+      nextHolderPatch = { holderId: ceoUser.id };
+    }
+  }
+
   const file = await tx.subjectFile.update({
     where: { id: approval.fileId },
-    data: { status: newStatus },
+    data: { status: newStatus, ...nextHolderPatch },
     include: fileInclude,
+  });
+
+  await recordFileMovement(tx, {
+    fileId: approval.fileId,
+    actor: req.user,
+    fromUser: req.user,
+    action: 'APPROVED',
+    details: comments || `${approval.gate} approval recorded`,
   });
 
   return { kind: 'approve', approval, file, newStatus, isCeoGate };

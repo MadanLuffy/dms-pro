@@ -10,6 +10,7 @@ import fileRoutes from './routes/file.routes.js';
 import auditRoutes from './routes/audit.routes.js';
 import metaRoutes from './routes/meta.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import receiptRoutes from './routes/receipt.routes.js';
 import { requireAuth } from './middleware/auth.js';
 import { prisma } from './lib/prisma.js';
 import { streamUpload } from './controllers/upload.controller.js';
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/files', fileRoutes);
+  app.use('/api/receipts', receiptRoutes);
   app.use('/api/audit', auditRoutes);
   app.use('/api', metaRoutes);
 

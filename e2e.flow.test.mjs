@@ -110,9 +110,32 @@ async function main() {
   const refNo = await pageA.evaluate(() => (document.body.textContent.match(/DMS-[0-9A-Z]{6}/) || [])[0]);
   log(`created: ${refNo} (id=${fileId})`);
 
-  // 2. Open the note composer via the Write Note button, pick recipient, attach, send
-  step = 'compose-note';
+  // Save and remove a private Yellow draft before confirming the file note.
+  step = 'save-delete-draft';
   await pageA.waitForFunction(() => document.body.textContent.includes('Write Note'), { timeout: 20000, polling: 200 });
+  await clickByText(pageA, 'Write Note');
+  await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
+  await setValue(pageA, '#note-text', 'Temporary draft note to test deletion.');
+  await clickByText(pageA, 'Save Draft');
+  await pageA.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('YELLOW · DRAFT'), { timeout: 10000, polling: 200 });
+  await login(pageB, 'sunil.verma@skandasoft.com');
+  await pageB.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageB.waitForSelector('h1', { timeout: 15000, polling: 200 });
+  const draftVisibleToHead = await pageB.evaluate(() => document.body.textContent.includes('Temporary draft note to test deletion.'));
+  if (draftVisibleToHead) throw new Error('Yellow draft was visible to another officer');
+  await logout(pageB);
+  await pageA.evaluate(() => {
+    const card = [...document.querySelectorAll('[data-testid="note-card"]')].find((node) => node.textContent.includes('Temporary draft note to test deletion.'));
+    const delBtn = [...(card?.querySelectorAll('button') || [])].find((button) => /delete/i.test(button.textContent));
+    if (!delBtn) throw new Error('draft delete button not found');
+    delBtn.click();
+  });
+  await pageA.waitForFunction(() => !document.body.textContent.includes('Temporary draft note to test deletion.'), { timeout: 10000, polling: 200 });
+  log('private Yellow draft saved and deleted by its author');
+
+  // 2. Open the note composer, save a draft, then edit and confirm it.
+  step = 'compose-note';
   await clickByText(pageA, 'Write Note');
   await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
   const fwdSel = await pageA.$('#fwd-recipient');
@@ -121,32 +144,49 @@ async function main() {
   const noteFileInput = await pageA.$('input[type="file"]');
   await noteFileInput.uploadFile(E2E_CSV);
   await pageA.waitForFunction(() => document.body.textContent.includes('e2e-note.csv'), { timeout: 10000, polling: 200 });
-  await clickByText(pageA, 'Send Note');
-  await pageA.waitForFunction(() => !document.body.textContent.includes('Write Note & Send'), { timeout: 10000, polling: 200 });
-  await pageA.waitForFunction(() => document.body.textContent.includes('Unseen by Head'), { timeout: 10000, polling: 200 });
-  log('note + attachment posted via compose modal; shows Unseen by Head');
-
-  // Test creating and deleting an unviewed note
-  step = 'delete-unviewed-note';
-  await clickByText(pageA, 'Write Note');
-  await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
-  await setValue(pageA, '#note-text', 'Temporary draft note to test deletion.');
-  await clickByText(pageA, 'Send Note');
-  await pageA.waitForFunction(() => !document.body.textContent.includes('Write Note & Send'), { timeout: 10000, polling: 200 });
-  await pageA.waitForFunction(() => {
-    const cards = [...document.querySelectorAll('[data-testid="note-card"]')];
-    return cards.some((c) => c.textContent.includes('Temporary draft note to test deletion.'));
-  }, { timeout: 15000, polling: 200 });
+  await clickByText(pageA, 'Save Draft');
+  await pageA.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('YELLOW · DRAFT'), { timeout: 10000, polling: 200 });
   await pageA.evaluate(() => {
-    const cards = [...document.querySelectorAll('[data-testid="note-card"]')];
-    const target = cards.find((c) => c.textContent.includes('Temporary draft note to test deletion.'));
-    if (!target) throw new Error('target note to delete not found');
-    const delBtn = [...target.querySelectorAll('button')].find((b) => /delete/i.test(b.textContent));
-    if (!delBtn) throw new Error('delete button on unviewed note not found');
-    delBtn.click();
+    const card = [...document.querySelectorAll('[data-testid="note-card"]')].find((node) => node.textContent.includes('E2E auto note to IT dept.'));
+    const edit = [...(card?.querySelectorAll('button') || [])].find((button) => /Edit \/ Confirm/.test(button.textContent));
+    if (!edit) throw new Error('draft edit/confirm button not found');
+    edit.click();
   });
-  await pageA.waitForFunction(() => !document.body.textContent.includes('Temporary draft note to test deletion.'), { timeout: 10000, polling: 200 });
-  log('successfully deleted unviewed note before Head saw it');
+  await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
+  await clickByText(pageA, 'Confirm Note & Send');
+  await pageA.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('GREEN · LOCKED'), { timeout: 10000, polling: 200 });
+  const confirmedNoteId = await pageA.$eval('[data-testid="note-card"]', (card) => card.dataset.noteId);
+  const integrityCheck = await pageA.evaluate(async ({ fileId, noteId }) => {
+    const response = await fetch(`/api/files/${fileId}`);
+    const { file } = await response.json();
+    const findNote = (notes) => {
+      for (const note of notes || []) {
+        if (note.id === noteId) return note;
+        const reply = findNote(note.replies);
+        if (reply) return reply;
+      }
+      return null;
+    };
+    const note = findNote(file.notes);
+    const updateForm = new FormData();
+    updateForm.append('content', 'tampered confirmed note');
+    const updateResponse = await fetch(`/api/files/${fileId}/notes/${noteId}`, { method: 'PATCH', body: updateForm });
+    const deleteResponse = await fetch(`/api/files/${fileId}/notes/${noteId}`, { method: 'DELETE' });
+    return {
+      hash: note?.contentHash || '',
+      locked: note?.isLocked,
+      updateStatus: updateResponse.status,
+      deleteStatus: deleteResponse.status,
+    };
+  }, { fileId, noteId: confirmedNoteId });
+  if (!/^[a-f0-9]{64}$/.test(integrityCheck.hash) || !integrityCheck.locked || integrityCheck.updateStatus !== 409 || integrityCheck.deleteStatus !== 409) {
+    throw new Error(`Green note integrity failed: ${JSON.stringify(integrityCheck)}`);
+  }
+  await pageA.waitForFunction(() => document.body.textContent.includes('Unseen by Head'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.querySelector('.file-hero')?.textContent.includes('Sunil Verma'), { timeout: 15000, polling: 200 });
+  log('draft edited, confirmed, locked, and forwarded with attachment');
 
   // 3. PAGE A parks on the list, confirms DEPT_HEAD_REVIEW shows
   step = 'park-on-list';
@@ -254,6 +294,21 @@ async function main() {
   step = 'socket-flip-2';
   await waitRowStatus(pageA, refNo, /Approved/i);
   log('SOCKET OK: page A watched APPROVED appear live');
+
+  step = 'reassign-after-review';
+  await pageA.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageA.waitForSelector('button[aria-label="File actions"]', { timeout: 15000, polling: 200 });
+  await pageA.$eval('button[aria-label="File actions"]', (button) => button.click());
+  await clickByText(pageA, 'Reassign Officer');
+  await pageA.waitForSelector('#reassign-officer', { timeout: 10000, polling: 200 });
+  const ceoId = await pageA.$eval('#reassign-officer', (select) =>
+    [...select.options].find((option) => /Managing Director|CEO/.test(option.textContent))?.value || ''
+  );
+  if (!ceoId) throw new Error('CEO recipient missing from reassignment options');
+  await pageA.select('#reassign-officer', ceoId);
+  await clickByText(pageA, 'Save Assignment');
+  await pageA.waitForFunction(() => document.body.textContent.includes('FORWARDED'), { timeout: 15000, polling: 200 });
+  log('reassignment is recorded in file movement history');
 
   // 8. Test return flow: create second file, DEPT HEAD returns it
   step = 'create-file-2';

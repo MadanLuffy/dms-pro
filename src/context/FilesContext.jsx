@@ -14,7 +14,18 @@ export function FilesProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pagination, setPagination] = useState({ page: 1, pageSize: 50, total: 0 });
-  const [counts, setCounts] = useState({ all: 0, dept: 0, ceo: 0, approved: 0 });
+  const [counts, setCounts] = useState({
+    all: 0,
+    dept: 0,
+    ceo: 0,
+    approved: 0,
+    returned: 0,
+    inbox: 0,
+    sent: 0,
+    created: 0,
+    parked: 0,
+    closed: 0,
+  });
   const loadSeq = useRef(0);
   const lastParams = useRef({ page: 1, pageSize: 50 });
 

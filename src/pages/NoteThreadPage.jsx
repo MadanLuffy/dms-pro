@@ -232,7 +232,9 @@ export default function NoteThreadPage() {
   const [deletingNoteId, setDeletingNoteId] = useState('');
 
   const canDeleteThisNote = (n) =>
-    (user?.id === n.author?.id || user?.role === 'SUPERADMIN') &&
+    user?.id === n.author?.id &&
+    n.status === 'YELLOW' &&
+    !n.isLocked &&
     !n.seenByHead &&
     (childrenMap[n.id] || []).length === 0;
 
@@ -268,6 +270,9 @@ export default function NoteThreadPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <span className={`note-num-badge ${depth > 0 ? 'reply-badge' : ''}`}>
                 {depth === 0 ? 'Note #1' : 'Reply'}
+              </span>
+              <span className={node.status === 'YELLOW' ? 'efile-note-draft-badge' : 'efile-note-locked-badge'}>
+                {node.status === 'YELLOW' ? 'YELLOW · DRAFT' : 'GREEN · LOCKED'}
               </span>
               <div className="note-item-time" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-light)' }}>
                 <Clock size={11} /> {formatDate(node.createdAt)}
@@ -320,23 +325,25 @@ export default function NoteThreadPage() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => openComposer(node)}
-                className="btn btn-secondary btn-sm"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  padding: '0.2rem 0.55rem',
-                  fontSize: '0.75rem',
-                  height: 'auto',
-                  lineHeight: 1.25,
-                  borderRadius: 5,
-                }}
-              >
-                <MessageSquareReply size={12} /> Reply
-              </button>
+              {node.status !== 'YELLOW' && (
+                <button
+                  type="button"
+                  onClick={() => openComposer(node)}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    padding: '0.2rem 0.55rem',
+                    fontSize: '0.75rem',
+                    height: 'auto',
+                    lineHeight: 1.25,
+                    borderRadius: 5,
+                  }}
+                >
+                  <MessageSquareReply size={12} /> Reply
+                </button>
+              )}
             </div>
           </div>
 
@@ -368,9 +375,9 @@ export default function NoteThreadPage() {
           {/* Sleek inline signoff stamp */}
           {node.author && (
             <div className="note-signoff-bar">
-              <span className="signoff-status">
-                <ShieldCheck size={12} />
-                <span>Approved</span>
+                <span className="signoff-status">
+                  {node.status === 'YELLOW' ? <FileText size={12} /> : <ShieldCheck size={12} />}
+                  <span>{node.status === 'YELLOW' ? 'Private Draft' : 'Confirmed & Locked'}</span>
               </span>
               <span className="signoff-author">{formatSignoffAuthor(node.author)}</span>
               <span className="signoff-sep">·</span>

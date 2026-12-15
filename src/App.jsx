@@ -12,6 +12,8 @@ import NoteThreadPage from './pages/NoteThreadPage';
 import NewFilePage from './pages/NewFilePage';
 import AuditPage from './pages/AuditPage';
 import AdminPage from './pages/AdminPage';
+import ReceiptsPage from './pages/ReceiptsPage';
+import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
 
 function RoleGate({ allow, children }) {
@@ -51,60 +53,71 @@ export default function App() {
         {showHeader && <Header onOpenNewFile={onOpenNewFile} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />}
         {newFileOpen && !isAdmin && <NewFilePage onClose={onCloseNewFile} />}
 
-        <main id="main">
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/admin"
-            element={
-              <RoleGate allow={['SUPERADMIN']}>
-                <AdminPage />
-              </RoleGate>
-            }
-          />
-          <Route
-            path="/files"
-            element={
-              <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
-                <FileListPage searchQuery={searchQuery} />
-              </RoleGate>
-            }
-          />
-          <Route
-            path="/files/new"
-            element={
-              <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
-                <NewFilePage />
-              </RoleGate>
-            }
-          />
-          <Route
-            path="/files/:id"
-            element={
-              <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
-                <FileDetailPage />
-              </RoleGate>
-            }
-          />
-          <Route
-            path="/files/:id/notes/:noteId"
-            element={
-              <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
-                <NoteThreadPage />
-              </RoleGate>
-            }
-          />
-          <Route
-            path="/audit"
-            element={
-              <RoleGate allow={['SUPERADMIN', 'CEO']}>
-                <AuditPage />
-              </RoleGate>
-            }
-          />
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
-        </main>
+        <div className={showHeader ? 'eoffice-body-shell' : ''}>
+          {showHeader && <Sidebar onOpenNewFile={onOpenNewFile} />}
+          <main id="main" style={{ flex: 1, minWidth: 0 }}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/admin"
+              element={
+                <RoleGate allow={['SUPERADMIN']}>
+                  <AdminPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/files"
+              element={
+                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
+                  <FileListPage searchQuery={searchQuery} />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/receipts"
+              element={
+                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
+                  <ReceiptsPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/files/new"
+              element={
+                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
+                  <NewFilePage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/files/:id"
+              element={
+                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
+                  <FileDetailPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/files/:id/notes/:noteId"
+              element={
+                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
+                  <NoteThreadPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/audit"
+              element={
+                <RoleGate allow={['SUPERADMIN', 'CEO']}>
+                  <AuditPage />
+                </RoleGate>
+              }
+            />
+            <Route path="*" element={<HomeRedirect />} />
+          </Routes>
+          </main>
+        </div>
         {showHeader && <Footer />}
       </ErrorBoundary>
     </div>

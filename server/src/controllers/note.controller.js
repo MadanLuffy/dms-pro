@@ -9,21 +9,50 @@ import { areAttachmentsLocked, canDeleteAttachment } from '../utils/attachmentPo
 import fs from 'fs';
 import path from 'path';
 import { UPLOAD_DIR } from '../middleware/upload.js';
+import { recordFileMovement } from '../utils/fileMovement.js';
+import { hashNoteContent } from '../utils/noteIntegrity.js';
+import { httpError } from '../utils/httpError.js';
 
 const noteInclude = {
   author: true,
   attachments: true,
 };
 
+function currentHolderId(file) {
+  return file.holderId || file.assignedOfficerId || file.creatorId;
+}
+
+function publicNote(note) {
+  return {
+    id: note.id,
+    version: note.version,
+    content: note.content,
+    sentTo: note.sentTo,
+    status: note.status,
+    isLocked: note.isLocked,
+    contentHash: note.contentHash,
+    confirmedAt: note.confirmedAt,
+    recipientId: note.recipientId,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+    author: { id: note.author?.id, name: note.author?.name, role: note.author?.role },
+  };
+}
+
 export async function addNote(req, res, next) {
   try {
-    const { content = '' } = req.body || {};
+    const { content = '', action = 'confirm' } = req.body || {};
+    if (!['draft', 'confirm'].includes(action)) {
+      return res.status(400).json({ error: 'action must be "draft" or "confirm"' });
+    }
     let sentTo = req.body?.sentTo || '';
+    let recipientId = req.body?.recipientId || '';
     const fileId = req.params.id;
-    const confirmDeptIds = parseIdList(req.body?.confirmDeptIds);
+    const confirmDeptIds = action === 'confirm' ? parseIdList(req.body?.confirmDeptIds) : [];
     const file = await prisma.subjectFile.findUnique({
       where: { id: fileId },
       include: {
+        assignedOfficer: { select: { id: true, name: true } },
         targetDepts: { select: { deptId: true } },
         approvalMatrix: { select: { status: true, gate: true } },
       },
@@ -32,24 +61,35 @@ export async function addNote(req, res, next) {
     if (!canAccessFile(req.user, file)) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-
-    const confirm = await ensureConfirmationDepts(prisma, {
-      fileId,
-      deptIds: confirmDeptIds,
-      currentStatus: file.status,
-    });
-    if (confirm.departments?.length) {
-      const names = confirm.departments.map((d) => d.name).join(', ');
-      sentTo = sentTo ? `${sentTo} · Confirm: ${names}` : `Confirm: ${names}`;
+    if (currentHolderId(file) !== req.user.id) {
+      return res.status(403).json({ error: 'Only the current file holder can create a note' });
+    }
+    if (action === 'draft' && !String(content).trim() && !(req.files?.length > 0)) {
+      return res.status(400).json({ error: 'Draft note content or an attachment is required' });
     }
 
-    if (!sentTo && req.user.role === 'STAFF' && req.user.deptId) {
+    if (!recipientId && req.user.role === 'STAFF' && req.user.deptId) {
       const deptHead = await prisma.user.findFirst({
         where: { role: 'DEPT_HEAD', deptId: req.user.deptId },
       });
-      if (deptHead) {
-        sentTo = `${deptHead.name} (DEPT HEAD)`;
+      recipientId = deptHead?.id || '';
+      if (deptHead && !sentTo) sentTo = `${deptHead.name} (DEPT HEAD)`;
+    }
+
+    let recipient = null;
+    if (recipientId) {
+      recipient = await prisma.user.findUnique({ where: { id: recipientId } });
+      if (!recipient || recipient.role === 'SUPERADMIN') {
+        return res.status(400).json({ error: 'Invalid file recipient' });
       }
+    }
+
+    const confirm = action === 'confirm'
+      ? await ensureConfirmationDepts(prisma, { fileId, deptIds: confirmDeptIds, currentStatus: file.status })
+      : { departments: [], addedDeptIds: [] };
+    if (confirm.departments?.length) {
+      const names = confirm.departments.map((d) => d.name).join(', ');
+      sentTo = sentTo ? `${sentTo} · Confirm: ${names}` : `Confirm: ${names}`;
     }
 
     const lastNote = await prisma.note.findFirst({
@@ -58,6 +98,7 @@ export async function addNote(req, res, next) {
     });
     const order = (lastNote?.order || 0) + 1;
     const version = (lastNote?.version || 0) + 1;
+    const confirmedAt = action === 'confirm' ? new Date() : null;
 
     const note = await prisma.note.create({
       data: {
@@ -67,6 +108,12 @@ export async function addNote(req, res, next) {
         sentTo,
         version,
         order,
+        status: action === 'draft' ? 'YELLOW' : 'GREEN',
+        isLocked: action !== 'draft',
+        contentHash: confirmedAt ? hashNoteContent({ content, authorId: req.user.id, confirmedAt }) : null,
+        confirmedAt,
+        recipientId: recipient?.id || null,
+        confirmDeptIds: JSON.stringify(confirmDeptIds),
       },
       include: noteInclude,
     });
@@ -81,6 +128,38 @@ export async function addNote(req, res, next) {
           mimeType: f.mimetype,
           sizeBytes: f.size,
         })),
+      });
+    }
+
+    if (action === 'draft') {
+      await createAuditLog({
+        userId: req.user.id,
+        userName: req.user.name,
+        action: 'NOTE_DRAFT_SAVED',
+        details: { refNo: file.refNo, noteId: note.id },
+        ipAddress: req.ipAddress,
+      });
+      emitToUser(req.user.id, 'note:draft_saved', { fileId, noteId: note.id });
+      return res.status(201).json({ note: publicNote(note) });
+    }
+
+    if (recipient && recipient.id !== currentHolderId(file)) {
+      await prisma.subjectFile.update({
+        where: { id: fileId },
+        data: { assignedOfficerId: recipient.id, holderId: recipient.id },
+      });
+      await recordFileMovement(prisma, {
+        fileId,
+        actor: req.user,
+        fromUser: req.user,
+        toUser: recipient,
+        action: 'FORWARDED',
+        details: `Forwarded with note: ${note.content.slice(0, 180)}`,
+      });
+      emitToUser(recipient.id, 'file:forwarded', {
+        fileId: file.id,
+        refNo: file.refNo,
+        subject: file.subject,
       });
     }
 
@@ -113,7 +192,159 @@ export async function addNote(req, res, next) {
       }
     }
 
-    res.status(201).json({ note: { id: note.id, version: note.version, content: note.content, sentTo: note.sentTo, createdAt: note.createdAt, author: { id: req.user.id, name: req.user.name, role: req.user.role } } });
+    res.status(201).json({ note: publicNote(note) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateDraftNote(req, res, next) {
+  try {
+    const { id: fileId, noteId } = req.params;
+    const note = await prisma.note.findUnique({
+      where: { id: noteId },
+      include: {
+        attachments: true,
+        file: { include: { targetDepts: true, approvalMatrix: true } },
+      },
+    });
+    if (!note || note.fileId !== fileId) return res.status(404).json({ error: 'Note not found' });
+    if (!canAccessFile(req.user, note.file)) return res.status(403).json({ error: 'Forbidden' });
+    if (note.authorId !== req.user.id) return res.status(403).json({ error: 'Only the draft author can edit it' });
+    if (note.status !== 'YELLOW' || note.isLocked) return res.status(409).json({ error: 'Confirmed notes are immutable' });
+
+    const recipientId = req.body?.recipientId === undefined ? note.recipientId : (req.body.recipientId || null);
+    if (recipientId) {
+      const recipient = await prisma.user.findUnique({ where: { id: recipientId } });
+      if (!recipient || recipient.role === 'SUPERADMIN') return res.status(400).json({ error: 'Invalid file recipient' });
+    }
+    const confirmDeptIds = req.body?.confirmDeptIds === undefined
+      ? parseIdList(note.confirmDeptIds)
+      : parseIdList(req.body.confirmDeptIds);
+    const updated = await prisma.note.update({
+      where: { id: note.id },
+      data: {
+        content: req.body?.content === undefined ? note.content : String(req.body.content),
+        sentTo: req.body?.sentTo === undefined ? note.sentTo : String(req.body.sentTo || ''),
+        recipientId,
+        confirmDeptIds: JSON.stringify(confirmDeptIds),
+      },
+      include: noteInclude,
+    });
+    if (req.files?.length) {
+      await prisma.attachment.createMany({
+        data: req.files.map((file) => ({
+          fileId,
+          noteId: note.id,
+          filename: file.originalname,
+          fileUrl: `/uploads/${file.filename}`,
+          mimeType: file.mimetype,
+          sizeBytes: file.size,
+        })),
+      });
+    }
+    await createAuditLog({
+      userId: req.user.id,
+      userName: req.user.name,
+      action: 'NOTE_DRAFT_UPDATED',
+      details: { refNo: note.file.refNo, noteId: note.id },
+      ipAddress: req.ipAddress,
+    });
+    emitToUser(req.user.id, 'note:draft_saved', { fileId, noteId: note.id });
+    res.json({ note: publicNote(updated) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function confirmDraftNote(req, res, next) {
+  try {
+    const { id: fileId, noteId } = req.params;
+    const result = await prisma.$transaction(async (tx) => {
+      const note = await tx.note.findUnique({
+        where: { id: noteId },
+        include: {
+          author: true,
+          file: { include: { assignedOfficer: true, targetDepts: true, approvalMatrix: true } },
+        },
+      });
+      if (!note || note.fileId !== fileId) throw httpError(404, 'Note not found');
+      if (!canAccessFile(req.user, note.file)) throw httpError(403, 'Forbidden');
+      if (note.authorId !== req.user.id) throw httpError(403, 'Only the draft author can confirm it');
+      if (note.status !== 'YELLOW' || note.isLocked) throw httpError(409, 'This note is already confirmed');
+      if (currentHolderId(note.file) !== req.user.id) throw httpError(403, 'Only the current file holder can confirm a note');
+
+      const confirmDeptIds = parseIdList(note.confirmDeptIds);
+      const confirmation = await ensureConfirmationDepts(tx, {
+        fileId,
+        deptIds: confirmDeptIds,
+        currentStatus: note.file.status,
+      });
+      const recipient = note.recipientId
+        ? await tx.user.findUnique({ where: { id: note.recipientId } })
+        : null;
+      if (note.recipientId && (!recipient || recipient.role === 'SUPERADMIN')) {
+        throw httpError(400, 'Invalid file recipient');
+      }
+
+      const sentTo = confirmation.departments?.length
+        ? `${note.sentTo ? `${note.sentTo} · ` : ''}Confirm: ${confirmation.departments.map((dept) => dept.name).join(', ')}`
+        : note.sentTo;
+      const confirmedAt = new Date();
+      const update = await tx.note.updateMany({
+        where: { id: note.id, status: 'YELLOW', isLocked: false },
+        data: {
+          status: 'GREEN',
+          isLocked: true,
+          sentTo,
+          contentHash: hashNoteContent({ content: note.content, authorId: note.authorId, confirmedAt }),
+          confirmedAt,
+        },
+      });
+      if (update.count !== 1) throw httpError(409, 'This note was confirmed by another request');
+
+      let updatedFile = note.file;
+      if (recipient && recipient.id !== currentHolderId(note.file)) {
+        updatedFile = await tx.subjectFile.update({
+          where: { id: fileId },
+          data: { assignedOfficerId: recipient.id, holderId: recipient.id },
+          include: { targetDepts: true },
+        });
+        await recordFileMovement(tx, {
+          fileId,
+          actor: req.user,
+          fromUser: req.user,
+          toUser: recipient,
+          action: 'FORWARDED',
+          details: `Forwarded with confirmed note: ${note.content.slice(0, 180)}`,
+        });
+      }
+
+      const confirmedNote = await tx.note.findUnique({ where: { id: note.id }, include: noteInclude });
+      return { note: confirmedNote, file: updatedFile, recipient };
+    });
+
+    await createAuditLog({
+      userId: req.user.id,
+      userName: req.user.name,
+      action: 'NOTE_CONFIRMED',
+      details: { refNo: result.file.refNo, noteId },
+      ipAddress: req.ipAddress,
+    });
+    if (result.recipient && result.recipient.id !== req.user.id) {
+      emitToUser(result.recipient.id, 'file:forwarded', {
+        fileId,
+        refNo: result.file.refNo,
+        subject: result.file.subject,
+      });
+    }
+    await emitToFileParticipants(result.file, 'note:added', {
+      fileId,
+      refNo: result.file.refNo,
+      noteId,
+      author: req.user.name,
+    });
+    res.json({ note: publicNote(result.note) });
   } catch (err) {
     next(err);
   }
@@ -132,6 +363,9 @@ export async function addNoteReply(req, res, next) {
     if (!parentNote || parentNote.fileId !== fileId) {
       return res.status(404).json({ error: 'Note not found' });
     }
+    if (parentNote.status === 'YELLOW') {
+      return res.status(409).json({ error: 'Draft notes cannot receive replies before confirmation' });
+    }
     if (!canAccessFile(req.user, parentNote.file)) {
       return res.status(403).json({ error: 'Forbidden' });
     }
@@ -146,6 +380,7 @@ export async function addNoteReply(req, res, next) {
       }
     }
 
+    const confirmedAt = new Date();
     const reply = await prisma.note.create({
       data: {
         fileId,
@@ -155,6 +390,10 @@ export async function addNoteReply(req, res, next) {
         sentTo: finalSentTo,
         version: parentNote.version,
         order: parentNote.order,
+        status: 'GREEN',
+        isLocked: true,
+        contentHash: hashNoteContent({ content, authorId: req.user.id, confirmedAt }),
+        confirmedAt,
       },
       include: noteInclude,
     });
@@ -206,6 +445,7 @@ export async function getNoteThread(req, res, next) {
         creator: { select: { id: true, name: true } },
         approvalMatrix: { select: { status: true, gate: true } },
         attachments: {
+          where: { noteId: null },
           select: { id: true, noteId: true, filename: true, fileUrl: true, mimeType: true, sizeBytes: true },
           orderBy: { uploadedAt: 'asc' },
         },
@@ -220,6 +460,7 @@ export async function getNoteThread(req, res, next) {
       await prisma.note.updateMany({
         where: {
           fileId,
+          status: 'GREEN',
           seenByHead: false,
           authorId: { not: req.user.id },
         },
@@ -231,7 +472,7 @@ export async function getNoteThread(req, res, next) {
     }
 
     const notes = await prisma.note.findMany({
-      where: { fileId },
+      where: { fileId, OR: [{ status: 'GREEN' }, { authorId: req.user.id }] },
       include: noteInclude,
       orderBy: { createdAt: 'asc' },
     });
@@ -256,6 +497,10 @@ export async function getNoteThread(req, res, next) {
       version: n.version,
       content: n.content,
       sentTo: n.sentTo,
+      status: n.status,
+      isLocked: n.isLocked,
+      contentHash: n.contentHash,
+      confirmedAt: n.confirmedAt,
       createdAt: n.createdAt,
       seenByHead: Boolean(n.seenByHead),
       seenAt: n.seenAt || null,
@@ -300,6 +545,9 @@ export async function addNoteAttachments(req, res, next) {
     }
     if (!canAccessFile(req.user, note.file)) {
       return res.status(403).json({ error: 'Forbidden' });
+    }
+    if (note.isLocked || note.status !== 'YELLOW') {
+      return res.status(409).json({ error: 'Cannot add attachments to a confirmed note' });
     }
     if (areAttachmentsLocked(note.file)) {
       return res.status(409).json({
@@ -370,12 +618,15 @@ export async function deleteNote(req, res, next) {
     }
 
     const isAuthor = note.authorId === req.user.id;
-    const isAdmin = req.user.role === 'SUPERADMIN';
-    if (!isAuthor && !isAdmin) {
+    if (!isAuthor) {
       return res.status(403).json({ error: 'You can only delete your own notes' });
     }
 
-    if (note.seenByHead && !isAdmin) {
+    if (note.status !== 'YELLOW' || note.isLocked) {
+      return res.status(409).json({ error: 'Confirmed notes are immutable and cannot be deleted' });
+    }
+
+    if (note.seenByHead) {
       return res.status(400).json({ error: 'Cannot delete note: it has already been viewed by the Department Head' });
     }
 

@@ -18,9 +18,11 @@ model User {
   role         String           @default("STAFF")
   deptId       String
   department   Department       @relation(fields: [deptId], references: [id])
-  files        SubjectFile[]    @relation("FileCreator")
-  assigned     SubjectFile[]    @relation("AssignedOfficer")
-  notes        Note[]
+  files           SubjectFile[]    @relation("FileCreator")
+  assigned        SubjectFile[]    @relation("AssignedOfficer")
+  receiptsCreated Receipt[]        @relation("ReceiptCreator")
+  receiptsHeld    Receipt[]        @relation("ReceiptHolder")
+  notes           Note[]
   approvals    ApprovalMatrix[]
   auditLogs    AuditLog[]
   createdAt    DateTime         @default(now())
@@ -40,23 +42,32 @@ model Department {
 model SubjectFile {
   id                String            @id @default(uuid())
   refNo             String            @unique
+  eFileNo           String?
   subject           String
+  category          String            @default("GENERAL")
   priority          String            @default("NORMAL")
   secrecy           String            @default("INTERNAL")
   status            String            @default("DEPT_HEAD_REVIEW")
+  dueDate           DateTime?
+  isParked          Boolean           @default(false)
+  parkedReason      String?
   creatorId         String
   creator           User              @relation("FileCreator", fields: [creatorId], references: [id])
   assignedOfficerId String?
   assignedOfficer   User?             @relation("AssignedOfficer", fields: [assignedOfficerId], references: [id])
+  holderId          String?
   notes             Note[]
   attachments       Attachment[]
+  receipts          Receipt[]
   targetDepts       SubjectFileDept[]
   approvalMatrix    ApprovalMatrix[]
+  movements         FileMovement[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
   @@index([creatorId])
   @@index([assignedOfficerId])
+  @@index([holderId])
   @@index([status])
   @@index([updatedAt])
 }
@@ -86,6 +97,14 @@ model Note {
   sentTo      String
   content     String
   order       Int
+  // YELLOW drafts are private and editable; GREEN notes are immutable.
+  status      String       @default("GREEN")
+  isLocked    Boolean      @default(true)
+  contentHash String?
+  confirmedAt DateTime?
+  recipientId String?
+  confirmDeptIds String?
+  updatedAt   DateTime     @default(now()) @updatedAt
   attachments Attachment[]
   seenByHead  Boolean      @default(false)
   seenAt      DateTime?
@@ -97,19 +116,55 @@ model Note {
 }
 
 model Attachment {
-  id         String      @id @default(uuid())
-  fileId     String
-  file       SubjectFile @relation(fields: [fileId], references: [id])
-  noteId     String?
-  note       Note?       @relation(fields: [noteId], references: [id])
-  filename   String
-  fileUrl    String
-  mimeType   String
-  sizeBytes  Int
-  uploadedAt DateTime    @default(now())
+  id            String      @id @default(uuid())
+  fileId        String
+  file          SubjectFile @relation(fields: [fileId], references: [id])
+  noteId        String?
+  note          Note?       @relation(fields: [noteId], references: [id])
+  docType       String      @default("CORRESPONDENCE")
+  dfaStatus     String?
+  dfaApprovedBy String?
+  dfaApprovedAt DateTime?
+  pageOrder     Int         @default(1)
+  filename      String
+  fileUrl       String
+  mimeType      String
+  sizeBytes     Int
+  uploadedAt    DateTime    @default(now())
 
   @@index([fileId])
   @@index([noteId])
+}
+
+model Receipt {
+  id           String       @id @default(uuid())
+  diaryNo      String       @unique
+  subject      String
+  senderName   String
+  senderOrg    String?
+  mode         String       @default("POST")
+  category     String       @default("GENERAL")
+  priority     String       @default("NORMAL")
+  status       String       @default("PENDING")
+  remarks      String?
+  receivedDate DateTime     @default(now())
+  filename     String?
+  fileUrl      String?
+  mimeType     String?
+  sizeBytes    Int?
+  createdById  String
+  createdBy    User         @relation("ReceiptCreator", fields: [createdById], references: [id])
+  holderId     String?
+  holder       User?        @relation("ReceiptHolder", fields: [holderId], references: [id])
+  putUpFileId  String?
+  putUpFile    SubjectFile? @relation(fields: [putUpFileId], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([status])
+  @@index([holderId])
+  @@index([createdById])
+  @@index([putUpFileId])
 }
 
 model ApprovalMatrix {
@@ -127,6 +182,23 @@ model ApprovalMatrix {
 
   @@index([fileId])
   @@index([fileId, status])
+}
+
+model FileMovement {
+  id           String      @id @default(uuid())
+  fileId       String
+  file         SubjectFile @relation(fields: [fileId], references: [id])
+  actorId      String
+  actorName    String
+  fromUserId   String?
+  fromUserName String?
+  toUserId     String?
+  toUserName   String?
+  action       String
+  details      String?
+  createdAt    DateTime    @default(now())
+
+  @@index([fileId, createdAt])
 }
 
 model AuditLog {
