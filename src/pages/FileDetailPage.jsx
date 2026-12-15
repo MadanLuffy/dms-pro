@@ -207,7 +207,25 @@ export default function FileDetailPage() {
     return entries.sort((a, b) => new Date(a.note.createdAt) - new Date(b.note.createdAt));
   }, [notesTree]);
 
-  const allAttachments = file?.attachments || [];
+  const allAttachments = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const a of file?.attachments || []) {
+      if (!seen.has(a.id)) {
+        seen.add(a.id);
+        list.push(a);
+      }
+    }
+    for (const { note } of noteEntries) {
+      for (const a of note.attachments || []) {
+        if (!seen.has(a.id)) {
+          seen.add(a.id);
+          list.push(a);
+        }
+      }
+    }
+    return list;
+  }, [file?.attachments, noteEntries]);
   const correspondenceDocs = useMemo(
     () => allAttachments.filter((a) => (a.docType || 'CORRESPONDENCE') !== 'DFA'),
     [allAttachments]
@@ -331,6 +349,22 @@ export default function FileDetailPage() {
   const insertDocReference = (att, idx) => {
     const label = `[Ref: ${att.docType || 'CORR'} Pg.${att.pageOrder || idx + 1} - ${att.filename}]`;
     setNewNoteText((prev) => (prev ? `${prev.trimEnd()} ${label}` : label));
+  };
+
+  const handleReferNote = (noteNum) => {
+    const phrase = `With reference to Note #${noteNum} above, `;
+    if (!noteModal) {
+      setEditingDraft(null);
+      setNoteMode('green');
+      setConfirmDeptIds([]);
+      setNewNoteTitle('');
+      setNewNoteText(phrase);
+      setNewNoteAttachments([]);
+      setForwardRecipient('');
+      setNoteModal(true);
+    } else {
+      setNewNoteText((prev) => (prev ? `${prev.trimEnd()} (Ref: Note #${noteNum})` : phrase));
+    }
   };
 
   const handleConfirmDraftQuick = async (note) => {
@@ -1040,43 +1074,36 @@ export default function FileDetailPage() {
                   data-testid="note-card"
                   data-note-id={note.id}
                   data-depth={depth}
-                  className={`note-item efile-note-entry${depth ? ' is-reply' : ''}${isYellow ? ' is-yellow-draft' : ''}`}
-                  role="link"
-                  tabIndex={0}
+                  className={`note-item efile-note-entry${isYellow ? ' is-yellow-draft' : ''}`}
                   style={{
-                    marginLeft: depth ? `${Math.min(depth, 3) * 0.65}rem` : undefined,
                     background: isYellow ? '#fefce8' : undefined,
                     borderRadius: isYellow ? 8 : undefined,
                     padding: isYellow ? '0.75rem' : undefined,
                     border: isYellow ? '1px solid #fde047' : undefined,
                   }}
-                  onClick={() => navigate(`/files/${id}/notes/${note.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/files/${id}/notes/${note.id}`);
-                    }
-                  }}
                 >
                   <span className="efile-note-margin-num" aria-hidden="true">#{noteIdx + 1}</span>
                   <div className="efile-note-meta">
-                    <span className={`note-num-badge${depth ? ' reply-badge' : ''}`}>Note #{noteIdx + 1}</span>
-                    {depth > 0 && <span className="efile-note-reply-label">Reply</span>}
+                    <span className="note-num-badge">Note #{noteIdx + 1}</span>
                     {isYellow && <span className="efile-note-draft-badge">YELLOW · DRAFT</span>}
                     {note.status === 'GREEN' && <span className="efile-note-locked-badge">GREEN · LOCKED</span>}
                     <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time>
                   </div>
                   {parsed.title && <h3 className="note-title-heading">{noteTitle}</h3>}
                   <p className="note-item-body">{parsed.body || noteTitle}</p>
-                  {note.sentTo && <div className="efile-note-recipient">Forwarded to: {note.sentTo}</div>}
+                  {note.sentTo && <div className="efile-note-recipient">Marked to: {note.sentTo}</div>}
                   {note.attachments?.length > 0 && (
-                    <div className="chip-group efile-note-attachments" onClick={(e) => e.stopPropagation()}>
+                    <div className="chip-group efile-note-attachments">
                       {note.attachments.map((attachment) => (
                         <AttachmentChip
                           key={attachment.id}
                           attachment={attachment}
                           active={activeAttachment?.id === attachment.id}
-                          onSelect={setActiveAttachment}
+                          onSelect={(att) => {
+                            setRightTab('correspondence');
+                            setCorrFilter('ALL');
+                            setActiveAttachment(att);
+                          }}
                         />
                       ))}
                     </div>
@@ -1094,14 +1121,14 @@ export default function FileDetailPage() {
                         <>
                           <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); openDraftEditor(note); }}
+                            onClick={() => openDraftEditor(note)}
                             className="btn btn-secondary btn-sm"
                           >
                             <PenLine size={12} /> Edit / Confirm
                           </button>
                           <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); handleConfirmDraftQuick(note); }}
+                            onClick={() => handleConfirmDraftQuick(note)}
                             className="btn btn-success btn-sm"
                             title="Lock as immutable Green Note"
                           >
@@ -1109,17 +1136,27 @@ export default function FileDetailPage() {
                           </button>
                         </>
                       )}
+                      {!isYellow && isCurrentHolder && file.status !== 'APPROVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleReferNote(noteIdx + 1)}
+                          className="btn btn-secondary btn-sm"
+                          title={`Add a follow-up Green Note referencing Note #${noteIdx + 1}`}
+                          style={{ padding: '0.16rem 0.5rem', fontSize: '0.7rem', height: 'auto' }}
+                        >
+                          <PenLine size={11} /> Refer Note #{noteIdx + 1}
+                        </button>
+                      )}
                       {canDeleteNote(note) && (
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDeleteNote(note); }}
+                          onClick={() => handleDeleteNote(note)}
                           className="btn btn-secondary btn-sm office-note-del-btn"
                           title="Delete draft note"
                         >
                           <Trash2 size={12} /> Delete
                         </button>
                       )}
-                      <span className="office-note-open-cue">Open Thread <ChevronRight size={14} /></span>
                     </div>
                   </div>
                   <div className="efile-note-signature" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.5rem', flexWrap: 'wrap' }}>

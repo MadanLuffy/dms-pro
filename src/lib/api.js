@@ -56,7 +56,6 @@ export const api = {
       return request(`/files${q ? `?${q}` : ''}`);
     },
     get: (id) => request(`/files/${id}`),
-    getNoteThread: (id, noteId) => request(`/files/${id}/notes/${noteId}`),
     create: (payload) => {
       const fd = new FormData();
       Object.entries(payload).forEach(([k, v]) => {
@@ -110,15 +109,6 @@ export const api = {
       const fd = new FormData();
       for (const file of attachments || []) fd.append('attachments', file);
       return request(`/files/${id}/notes/${noteId}/attachments`, { method: 'POST', body: fd });
-    },
-    replyToNote: (id, noteId, { content, sentTo, attachments }) => {
-      const fd = new FormData();
-      fd.append('content', content);
-      fd.append('sentTo', sentTo || '');
-      if (attachments) {
-        for (const file of attachments) fd.append('attachments', file);
-      }
-      return request(`/files/${id}/notes/${noteId}/replies`, { method: 'POST', body: fd });
     },
     decide: (id, { decision, approvalId, comments }) =>
       request(`/files/${id}/approvals`, { method: 'POST', body: { decision, approvalId, comments } }),

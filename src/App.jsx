@@ -8,7 +8,6 @@ import { homePath } from './utils/home';
 import LoginPage from './pages/LoginPage';
 import FileListPage from './pages/FileListPage';
 import FileDetailPage from './pages/FileDetailPage';
-import NoteThreadPage from './pages/NoteThreadPage';
 import NewFilePage from './pages/NewFilePage';
 import AuditPage from './pages/AuditPage';
 import AdminPage from './pages/AdminPage';
@@ -95,14 +94,6 @@ export default function App() {
               element={
                 <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
                   <FileDetailPage />
-                </RoleGate>
-              }
-            />
-            <Route
-              path="/files/:id/notes/:noteId"
-              element={
-                <RoleGate allow={['STAFF', 'DEPT_HEAD', 'CEO']}>
-                  <NoteThreadPage />
                 </RoleGate>
               }
             />

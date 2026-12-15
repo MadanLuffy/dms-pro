@@ -195,66 +195,52 @@ async function main() {
   await waitRowStatus(pageA, refNo, /DEPT[_ ]?HEAD[_ ]?Review|Department Review/i);
   log('page A idle: row shows DEPARTMENT REVIEW');
 
-  // 4. SUNIL (IT dept head) opens the file, replies to Ravi's note with an attachment
+  // 4. SUNIL (IT dept head) opens the file, cites Note #1 via Refer Note #1, and forwards Note #2 to Ravi
   step = 'login-sunil';
   await login(pageB, 'sunil.verma@skandasoft.com');
   log('sunil logged in');
   await pageB.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await pageB.waitForSelector('h1', { timeout: 15000, polling: 200 });
 
-  step = 'reply-note';
+  step = 'refer-note-1';
   await pageB.waitForFunction(() => document.body.textContent.includes('E2E auto note to IT dept.'), { timeout: 20000, polling: 200 });
   await pageB.waitForSelector('[data-testid="note-card"]', { timeout: 10000, polling: 200 });
-  await pageB.evaluate(() => document.querySelector('[data-testid="note-card"]').click());
-  await pageB.waitForFunction(() => location.pathname.includes('/notes/'), { timeout: 20000, polling: 200 });
-  await pageB.waitForSelector('[data-testid="thread-root"]', { timeout: 10000, polling: 200 });
+  await clickByText(pageB, 'Refer Note #1');
+  await pageB.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
   await pageB.evaluate(() => {
-    const card = document.querySelector('[data-testid="thread-root"]');
-    const btn = [...card.querySelectorAll('button')].find((b) => /reply/i.test(b.textContent));
-    if (!btn) throw new Error('root reply button not found');
-    btn.click();
+    const sel = document.querySelector('#fwd-recipient');
+    if (sel) {
+      const opt = [...sel.options].find((o) => o.textContent.includes('Ravi Kumar'));
+      if (opt) {
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
   });
-  await pageB.waitForSelector('#threadReply-text', { timeout: 10000, polling: 200 });
-  await setValue(pageB, '#threadReply-text', 'E2E reply from IT dept head - acknowledged, proceeding with review.');
-  const replyFileInput = await pageB.$('#threadReply-file');
-  await replyFileInput.uploadFile(E2E_CSV);
+  await setValue(pageB, '#note-text', 'With reference to Note #1 above, reviewed and sent for clarification.');
+  const headFileInput = await pageB.$('.efile-notes-pane input[type="file"]');
+  await headFileInput.uploadFile(E2E_CSV);
   await pageB.waitForFunction(() => document.body.textContent.includes('e2e-note.csv'), { timeout: 10000, polling: 200 });
-  await clickByText(pageB, 'Send Reply');
-  await pageB.waitForFunction(() => document.body.textContent.includes('E2E reply from IT dept head'), { timeout: 20000, polling: 200 });
-  await pageB.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await pageB.waitForFunction(() => document.body.textContent.includes('E2E auto note to IT dept.'), { timeout: 20000, polling: 200 });
-  log('sunil replied with attachment');
+  await clickByText(pageB, 'Confirm Note & Send');
+  await pageB.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
+  await pageB.waitForFunction(() => document.body.textContent.includes('With reference to Note #1 above'), { timeout: 20000, polling: 200 });
+  log('sunil added linear Green Note #2 referencing Note #1');
 
-  // 4b. FIRST USER (Ravi) clicks the note -> thread page, replies to the reply (nested thread)
-  step = 'first-user-sees-reply';
+  // 4b. FIRST USER (Ravi) sees Seen by Head and Note #2, refers Note #2 in Note #3 back to Sunil
+  step = 'first-user-sees-note-2';
   await pageA.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await pageA.waitForFunction(() => document.body.textContent.includes('E2E auto note to IT dept.'), { timeout: 20000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('With reference to Note #1 above'), { timeout: 20000, polling: 200 });
   await pageA.waitForFunction(() => document.body.textContent.includes('Seen by Head'), { timeout: 15000, polling: 200 });
-  log('first user (ravi) sees the reply and Seen by Head');
+  log('first user (ravi) sees Note #2 and Seen by Head');
 
-  step = 'open-note-thread';
-  await pageA.waitForSelector('[data-testid="note-card"]', { timeout: 10000, polling: 200 });
-  await pageA.evaluate(() => document.querySelector('[data-testid="note-card"]').click());
-  await pageA.waitForFunction(() => location.pathname.includes('/notes/'), { timeout: 20000, polling: 200 });
-  await pageA.waitForFunction(() => document.body.textContent.includes('E2E reply from IT dept head'), { timeout: 20000, polling: 200 });
-  log('thread page opened by clicking the note');
-
-  step = 'reply-to-reply';
-  await pageA.evaluate(() => {
-    const card = document.querySelector('[data-testid="thread-reply"]');
-    const btn = [...card.querySelectorAll('button')].find((b) => /reply/i.test(b.textContent));
-    if (!btn) throw new Error('nested reply button not found');
-    btn.click();
-  });
-  await pageA.waitForSelector('#threadReply-text', { timeout: 10000, polling: 200 });
-  await setValue(pageA, '#threadReply-text', 'E2E nested reply from the first user - acknowledged your reply.');
-  const threadFileInput = await pageA.$('#threadReply-file');
-  await threadFileInput.uploadFile(E2E_CSV);
-  await pageA.waitForFunction(() => document.body.textContent.includes('e2e-note.csv'), { timeout: 10000, polling: 200 });
-  await clickByText(pageA, 'Send Reply');
-  await pageA.waitForFunction(() => document.body.textContent.includes('E2E nested reply from the first user'), { timeout: 20000, polling: 200 });
-  await pageA.waitForFunction(() => document.body.textContent.includes('replying to @Sunil Verma'), { timeout: 15000, polling: 200 });
-  log('ravi replied to sunil\'s reply (nested thread)');
+  step = 'refer-note-2';
+  await clickByText(pageA, 'Refer Note #2');
+  await pageA.waitForSelector('#note-text', { timeout: 10000, polling: 200 });
+  await setValue(pageA, '#note-text', 'With reference to Note #2 above, clarification submitted.');
+  await clickByText(pageA, 'Confirm Note & Send');
+  await pageA.waitForFunction(() => !document.body.textContent.includes('Confirm Note & Send'), { timeout: 10000, polling: 200 });
+  await pageA.waitForFunction(() => document.body.textContent.includes('With reference to Note #2 above'), { timeout: 20000, polling: 200 });
+  log('ravi added linear Green Note #3 referencing Note #2');
 
   await pageA.goto(`${APP}/files`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await pageA.waitForFunction((rn) => [...document.querySelectorAll('table tbody tr')].some((r) => r.textContent.includes(rn)), { timeout: 20000, polling: 200 }, refNo);
@@ -330,11 +316,15 @@ async function main() {
   await setValue(pageB, 'textarea', 'Returned for clarification.');
   await clickByText(pageB, 'Confirm Return');
 
-  // 6b. CSV preview grid renders in official note sheet (proves lazy xlsx + fetch preview works)
+  // 6b. CSV preview grid renders in official correspondence pane (proves lazy xlsx + fetch preview works)
   step = 'csv-preview';
   await pageB.goto(`${APP}/files/${fileId}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await pageB.waitForSelector('[data-testid="note-card"]', { timeout: 10000, polling: 200 });
-  await pageB.evaluate(() => document.querySelector('[data-testid="note-card"]').click());
+  await pageB.evaluate(() => {
+    const chip = [...document.querySelectorAll('.efile-note-attachments button, .efile-note-attachments span, .nic-toc-row')].find((n) => n.textContent.includes('e2e-note.csv'));
+    if (!chip) throw new Error('e2e-note.csv attachment not found');
+    chip.click();
+  });
   await pageB.waitForFunction(
     () => document.body.textContent.includes('Spreadsheet preview failed') === false && document.body.textContent.includes('Priya'),
     { timeout: 20000, polling: 200 }
