@@ -847,6 +847,25 @@ export default function FileDetailPage() {
                 />
               </div>
 
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#166534' }}>Quick Phrase:</span>
+                {[
+                  'Put up for kind perusal & orders.',
+                  'Submitted for approval.',
+                  'Approved as proposed.',
+                  'Forwarded for necessary action.',
+                ].map((phrase) => (
+                  <button
+                    key={phrase}
+                    type="button"
+                    className="nic-phrase-chip"
+                    onClick={() => setNewNoteText((prev) => (prev ? `${prev.trimEnd()} ${phrase}` : phrase))}
+                  >
+                    + {phrase}
+                  </button>
+                ))}
+              </div>
+
               {allAttachments.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#713f12' }}>Cite Doc:</span>
@@ -1170,71 +1189,100 @@ export default function FileDetailPage() {
             </div>
           ) : (
             <>
-              <div className="efile-document-rail">
+              <div className="nic-toc-wrap">
                 {visibleRightDocs.length === 0 ? (
-                  <span className="efile-empty-documents">
+                  <div style={{ padding: '0.85rem 1rem', fontSize: '0.78rem', color: 'var(--text-light)' }}>
                     {rightTab === 'dfa'
                       ? 'No Draft for Approval (DFA) uploaded yet. Click "Upload DFA" to add a draft letter/order.'
                       : 'No correspondence or PUC documents attached yet.'}
-                  </span>
-                ) : visibleRightDocs.map((attachment, idx) => (
-                  <div className="efile-document-chip" key={attachment.id} style={{ maxWidth: 260 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', width: '100%' }}>
-                      <span style={{
-                        fontSize: '0.62rem',
-                        fontWeight: 800,
-                        padding: '0.08rem 0.35rem',
-                        borderRadius: 4,
-                        background: attachment.docType === 'PUC' ? '#fef3c7' : attachment.docType === 'DFA' ? '#ede9fe' : '#e0f2fe',
-                        color: attachment.docType === 'PUC' ? '#92400e' : attachment.docType === 'DFA' ? '#5b21b6' : '#0369a1',
-                      }}>
-                        {DOC_TYPE_LABELS[attachment.docType] || 'CORR'} Pg.{attachment.pageOrder || idx + 1}
-                      </span>
-                      {attachment.docType === 'DFA' && attachment.dfaStatus && (
-                        <span style={{
-                          fontSize: '0.62rem',
-                          fontWeight: 800,
-                          padding: '0.08rem 0.35rem',
-                          borderRadius: 4,
-                          background: attachment.dfaStatus === 'APPROVED' ? '#dcfce7' : attachment.dfaStatus === 'RETURNED' ? '#fee2e2' : '#f3f4f6',
-                          color: attachment.dfaStatus === 'APPROVED' ? '#166534' : attachment.dfaStatus === 'RETURNED' ? '#991b1b' : '#374151',
-                        }}>
-                          {attachment.dfaStatus}
-                        </span>
-                      )}
-                    </div>
-                    <AttachmentChip
-                      attachment={attachment}
-                      active={activeAttachment?.id === attachment.id}
-                      onSelect={setActiveAttachment}
-                    />
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.35rem', paddingLeft: '0.35rem' }}>
-                      <span style={{ fontSize: '0.64rem', color: 'var(--text-light)' }}>{formatBytes(attachment.sizeBytes)}</span>
-                      {attachment.docType === 'DFA' && ['DEPT_HEAD', 'CEO'].includes(user?.role) && attachment.dfaStatus !== 'APPROVED' && (
-                        <div style={{ display: 'inline-flex', gap: '0.25rem' }}>
-                          <button
-                            type="button"
-                            disabled={dfaBusyId === attachment.id}
-                            onClick={() => handleDfaDecision(attachment.id, 'approve')}
-                            className="btn btn-success btn-sm"
-                            style={{ padding: '0.1rem 0.4rem', fontSize: '0.64rem', height: 'auto' }}
-                          >
-                            <CheckCircle2 size={10} /> Approve DFA
-                          </button>
-                          <button
-                            type="button"
-                            disabled={dfaBusyId === attachment.id}
-                            onClick={() => handleDfaDecision(attachment.id, 'return')}
-                            className="btn btn-danger btn-sm"
-                            style={{ padding: '0.1rem 0.35rem', fontSize: '0.64rem', height: 'auto' }}
-                          >
-                            Return
-                          </button>
-                        </div>
-                      )}
-                    </div>
                   </div>
-                ))}
+                ) : (
+                  <table className="nic-toc-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 52 }}>Pg</th>
+                        <th style={{ width: 68 }}>Type</th>
+                        <th>Table of Contents · ಪತ್ರಗಳ ಪಟ್ಟಿ</th>
+                        <th style={{ width: 68 }}>Size</th>
+                        {rightTab === 'dfa' && <th style={{ width: 145, textAlign: 'right' }}>DFA Action</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleRightDocs.map((attachment, idx) => {
+                        const isActive = activeAttachment?.id === attachment.id;
+                        return (
+                          <tr
+                            key={attachment.id}
+                            className={`nic-toc-row ${isActive ? 'is-active' : ''}`}
+                            onClick={() => setActiveAttachment(attachment)}
+                          >
+                            <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                              Pg.{attachment.pageOrder || idx + 1}
+                            </td>
+                            <td>
+                              <span style={{
+                                fontSize: '0.62rem',
+                                fontWeight: 800,
+                                padding: '0.1rem 0.35rem',
+                                borderRadius: 3,
+                                background: attachment.docType === 'PUC' ? '#fef3c7' : attachment.docType === 'DFA' ? '#ede9fe' : '#e0f2fe',
+                                color: attachment.docType === 'PUC' ? '#92400e' : attachment.docType === 'DFA' ? '#5b21b6' : '#0369a1',
+                              }}>
+                                {DOC_TYPE_LABELS[attachment.docType] || 'CORR'}
+                              </span>
+                            </td>
+                            <td>
+                              <div style={{ fontWeight: isActive ? 800 : 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }} title={attachment.filename}>
+                                {attachment.filename}
+                              </div>
+                              {attachment.docType === 'DFA' && attachment.dfaStatus && (
+                                <span style={{
+                                  fontSize: '0.6rem',
+                                  fontWeight: 800,
+                                  padding: '0.05rem 0.3rem',
+                                  borderRadius: 3,
+                                  background: attachment.dfaStatus === 'APPROVED' ? '#dcfce7' : attachment.dfaStatus === 'RETURNED' ? '#fee2e2' : '#f3f4f6',
+                                  color: attachment.dfaStatus === 'APPROVED' ? '#166534' : attachment.dfaStatus === 'RETURNED' ? '#991b1b' : '#374151',
+                                }}>
+                                  {attachment.dfaStatus}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ color: 'var(--text-light)', whiteSpace: 'nowrap' }}>{formatBytes(attachment.sizeBytes)}</td>
+                            {rightTab === 'dfa' && (
+                              <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                                {['DEPT_HEAD', 'CEO'].includes(user?.role) && attachment.dfaStatus !== 'APPROVED' ? (
+                                  <div style={{ display: 'inline-flex', gap: '0.25rem' }}>
+                                    <button
+                                      type="button"
+                                      disabled={dfaBusyId === attachment.id}
+                                      onClick={() => handleDfaDecision(attachment.id, 'approve')}
+                                      className="btn btn-success btn-sm"
+                                      style={{ padding: '0.12rem 0.4rem', fontSize: '0.64rem', height: 'auto' }}
+                                    >
+                                      <CheckCircle2 size={10} /> Approve DFA
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={dfaBusyId === attachment.id}
+                                      onClick={() => handleDfaDecision(attachment.id, 'return')}
+                                      className="btn btn-danger btn-sm"
+                                      style={{ padding: '0.12rem 0.35rem', fontSize: '0.64rem', height: 'auto' }}
+                                    >
+                                      Return
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>{attachment.dfaApprovedBy || '—'}</span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
               </div>
               <div className="preview-shell efile-document-preview">
                 <ErrorBoundary>
