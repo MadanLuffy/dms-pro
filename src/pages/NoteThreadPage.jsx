@@ -451,27 +451,30 @@ export default function NoteThreadPage() {
       )}
 
       {file && root && (
-        <div className="file-detail-grid">
-          {/* Left: Noting Sheet */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div className="glass-panel" style={{ padding: '1rem 1.25rem' }}>
-              <div className="crumb">Noting Sheet</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, marginTop: '0.2rem' }}>{file.refNo} · {file.subject}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+        <div className="file-detail-grid efile-workspace">
+          {/* Left: Green Noting Sheet */}
+          <div className="efile-notes-pane" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div className="efile-pane-head">
+              <div className="efile-pane-title-row">
+                <h2>Green Note Sheet Thread · ಹಸಿರು ಟಿಪ್ಪಣಿ</h2>
+                <span className="note-sheet-count">{thread.length}</span>
+              </div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                {file.eFileNo ? `${file.eFileNo} · ` : ''}{file.refNo} · {file.subject}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#166534', fontWeight: 600 }}>
                 {thread.length} minute{thread.length === 1 ? '' : 's'} recorded
                 {allThreadAttachments.length > 0 && ` · ${allThreadAttachments.length} attachment${allThreadAttachments.length === 1 ? '' : 's'}`}
               </div>
             </div>
 
-            <div className="surface-card" style={{ padding: '0.85rem' }}>
-              <div className="note-sheet" style={{ maxHeight: '640px' }}>
-                {renderNode(root, 0)}
-              </div>
+            <div className="note-sheet efile-note-list" style={{ maxHeight: '640px' }}>
+              {renderNode(root, 0)}
             </div>
           </div>
 
           {/* Right: Document / PDF view */}
-          <div className="surface-card" style={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <div className="efile-documents-pane" style={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <h2 style={{ fontSize: '0.92rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>

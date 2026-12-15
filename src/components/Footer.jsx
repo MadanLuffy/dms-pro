@@ -3,9 +3,9 @@ export default function Footer() {
     <footer
       style={{
         borderTop: '1px solid var(--border-color)',
-        padding: '1.25rem 2rem',
-        background: 'var(--bg-glass)',
-        fontSize: '0.8rem',
+        padding: '0.85rem 1.5rem',
+        background: 'var(--bg-surface)',
+        fontSize: '0.76rem',
         color: 'var(--text-light)',
         display: 'flex',
         alignItems: 'center',
@@ -15,17 +15,17 @@ export default function Footer() {
         marginTop: 'auto',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-        <strong style={{ color: 'var(--text-main)', fontWeight: 700 }}>DMS Pro</strong>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+        <strong style={{ color: 'var(--text-main)', fontWeight: 800 }}>e-Office DMS</strong>
         <span>·</span>
-        <span>Enterprise Document Management & Workflow System</span>
+        <span>ಇ-ಕಚೇರಿ · Electronic File, Green Sheet &amp; Dak Management System</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.75rem' }}>
-        <span>Version 2.4</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.72rem' }}>
+        <span>Paperless Secretariat Workflow</span>
         <span>·</span>
-        <span>Secure 256-Bit SSL</span>
+        <span>SHA-256 e-Sign Verified</span>
         <span>·</span>
-        <span>© {new Date().getFullYear()} DMS Pro. All rights reserved.</span>
+        <span>© {new Date().getFullYear()} e-Office DMS</span>
       </div>
     </footer>
   );

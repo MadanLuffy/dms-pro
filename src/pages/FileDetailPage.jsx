@@ -39,7 +39,7 @@ import Spinner from '../components/Spinner';
 import DocumentPreview from '../components/DocumentPreview';
 import AttachmentChip from '../components/AttachmentChip';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { formatDate, formatBytes, roleLabel } from '../utils/format';
+import { formatDate, formatBytes, roleLabel, getDueMeta } from '../utils/format';
 import { wrapLocalFiles, toUploadFiles, removePendingFile } from '../utils/pendingFiles';
 import { canDeleteSubjectFile } from '../utils/files';
 
@@ -331,6 +331,18 @@ export default function FileDetailPage() {
   const insertDocReference = (att, idx) => {
     const label = `[Ref: ${att.docType || 'CORR'} Pg.${att.pageOrder || idx + 1} - ${att.filename}]`;
     setNewNoteText((prev) => (prev ? `${prev.trimEnd()} ${label}` : label));
+  };
+
+  const handleConfirmDraftQuick = async (note) => {
+    if (!note?.id) return;
+    if (!window.confirm('Confirm this Yellow Draft into an immutable Green Note?')) return;
+    try {
+      await api.files.confirmNoteDraft(id, note.id);
+      toast('Yellow Note confirmed & locked as Green Note', 'success');
+      await load();
+    } catch (err) {
+      toast(err.message || 'Could not confirm draft note', 'error');
+    }
   };
 
   const handleDeleteNote = async (note) => {
@@ -628,9 +640,24 @@ export default function FileDetailPage() {
               )}
             </div>
             <h1 style={{ fontSize: '1.08rem', fontWeight: 800, margin: '0.25rem 0 0' }}>{file.subject}</h1>
-            <div style={{ fontSize: '0.73rem', color: 'var(--text-light)', marginTop: '0.2rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-light)', marginTop: '0.2rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <span>Initiated by: <strong>{file.creator?.name}</strong></span>
-              {file.dueDate && <span>Due: <strong>{formatDate(file.dueDate)}</strong></span>}
+              {(() => {
+                const due = getDueMeta(file.dueDate, file.status);
+                if (!due) return null;
+                return (
+                  <span style={{
+                    fontSize: '0.66rem',
+                    fontWeight: 800,
+                    padding: '0.06rem 0.4rem',
+                    borderRadius: 4,
+                    background: due.tone === 'overdue' ? '#fee2e2' : due.tone === 'today' ? '#fef3c7' : '#e0f2fe',
+                    color: due.tone === 'overdue' ? '#b91c1c' : due.tone === 'today' ? '#92400e' : '#0369a1',
+                  }}>
+                    {due.label}
+                  </span>
+                );
+              })()}
               {file.receipts?.length > 0 && (
                 <span>Linked Dak: <strong>{file.receipts.map((r) => r.diaryNo).join(', ')}</strong></span>
               )}
@@ -1064,13 +1091,23 @@ export default function FileDetailPage() {
                     )}
                     <div className="office-note-side">
                       {isYellow && note.author?.id === user?.id && (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); openDraftEditor(note); }}
-                          className="btn btn-secondary btn-sm"
-                        >
-                          <PenLine size={12} /> Edit / Confirm
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); openDraftEditor(note); }}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <PenLine size={12} /> Edit / Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleConfirmDraftQuick(note); }}
+                            className="btn btn-success btn-sm"
+                            title="Lock as immutable Green Note"
+                          >
+                            <ShieldCheck size={12} /> Confirm → Green
+                          </button>
+                        </>
                       )}
                       {canDeleteNote(note) && (
                         <button

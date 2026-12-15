@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, KeyRound, ArrowRight, Eye, EyeOff, FileText, CheckCircle2 } from 'lucide-react';
+import { Mail, KeyRound, ArrowRight, Eye, EyeOff, Building2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { homePath } from '../utils/home';
 import ThemeToggle from '../components/ThemeToggle';
@@ -34,32 +34,40 @@ export default function LoginPage() {
 
   return (
     <div className="login-screen" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', padding: 0, background: 'var(--bg-app)' }}>
-      {/* Top Professional Nav */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.25rem 2rem', width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(37,99,235,0.3)' }}>
-            <FileText size={18} />
+      {/* Classic NIC e-Office Top Utility & Navy Masthead */}
+      <div className="gov-flag-bar" />
+      <div className="nic-header">
+        <div className="nic-header-container" style={{ padding: '0.65rem 1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <div className="nic-emblem-box">
+              <Building2 size={20} />
+            </div>
+            <div>
+              <div style={{ fontSize: '1.08rem', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', lineHeight: 1.15 }}>
+                e-Office <span style={{ color: '#fbbf24' }}>DMS</span>
+              </div>
+              <div style={{ fontSize: '0.7rem', color: '#bfdbfe', fontWeight: 600 }}>
+                ಇ-ಕಚೇರಿ · Electronic File, Green Note &amp; Dak Management Portal
+              </div>
+            </div>
           </div>
-          <strong style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-            DMS <span style={{ color: '#2563eb' }}>Pro</span>
-          </strong>
+          <ThemeToggle />
         </div>
-        <ThemeToggle />
       </div>
 
-      {/* Center Professional Login Content */}
+      {/* Center Login Card */}
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem 1rem' }}>
-        <div className="login-card" style={{ maxWidth: 440, width: '100%', borderRadius: 16, border: '1px solid var(--border-color)', boxShadow: '0 12px 32px rgba(0, 0, 0, 0.08)' }}>
+        <div className="login-card" style={{ maxWidth: 440, width: '100%', borderRadius: 12, border: '1px solid var(--border-strong)', borderTop: '4px solid #00356e', boxShadow: '0 12px 32px rgba(0, 27, 60, 0.1)' }}>
           <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem', marginBottom: '0.5rem' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--primary-subtle)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.2rem' }}>
-              <FileText size={26} />
+            <div style={{ width: 46, height: 46, borderRadius: 10, background: '#e0ecff', color: '#00356e', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.2rem', border: '1px solid rgba(0, 53, 110, 0.18)' }}>
+              <ShieldCheck size={24} />
             </div>
 
-            <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', margin: '0.1rem 0 0', letterSpacing: '-0.01em' }}>
+            <h1 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-main)', margin: '0.1rem 0 0', letterSpacing: '-0.01em' }}>
               e-Office Document System
             </h1>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-light)', margin: 0, fontWeight: 500 }}>
-              Sign in to manage and approve enterprise files
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', margin: 0, fontWeight: 500 }}>
+              ಅಧಿಕೃತ ಪ್ರವೇಶ · Sign in to access eFile &amp; Dak Desk
             </p>
           </div>
 
@@ -67,8 +75,8 @@ export default function LoginPage() {
             {error && <div role="alert" className="alert alert-error">{error}</div>}
 
             <div>
-              <label htmlFor="login-email" className="field-label" style={{ fontWeight: 600, fontSize: '0.8rem' }}>
-                Email Address *
+              <label htmlFor="login-email" className="field-label" style={{ fontWeight: 700, fontSize: '0.78rem' }}>
+                Official Email ID / ಬಳಕೆದಾರರ ಇಮೇಲ್ *
               </label>
               <div className="field-wrap">
                 <Mail size={16} className="field-icon" style={{ color: 'var(--text-light)' }} />
@@ -87,8 +95,8 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="field-label" style={{ fontWeight: 600, fontSize: '0.8rem' }}>
-                Password *
+              <label htmlFor="login-password" className="field-label" style={{ fontWeight: 700, fontSize: '0.78rem' }}>
+                Password / ಗುಪ್ತಪದ *
               </label>
               <div className="field-wrap">
                 <KeyRound size={16} className="field-icon" style={{ color: 'var(--text-light)' }} />
@@ -118,19 +126,19 @@ export default function LoginPage() {
               type="submit"
               disabled={busy}
               className="btn btn-primary btn-lg"
-              style={{ marginTop: '0.2rem', width: '100%', fontSize: '0.9rem', fontWeight: 700 }}
+              style={{ marginTop: '0.2rem', width: '100%', fontSize: '0.9rem', fontWeight: 700, background: '#00356e', borderColor: '#002b5c' }}
             >
               <ArrowRight size={17} />
-              {busy ? 'Signing in...' : 'Sign In'}
+              {busy ? 'Signing in...' : 'Sign In to e-Office'}
             </button>
           </form>
         </div>
       </div>
 
-      {/* Clean Minimal Footer */}
-      <footer style={{ textAlign: 'center', padding: '1rem', fontSize: '0.74rem', color: 'var(--text-light)', borderTop: '1px solid var(--border-color)', background: 'var(--bg-glass)' }}>
+      {/* Portal Footer */}
+      <footer style={{ textAlign: 'center', padding: '0.85rem 1rem', fontSize: '0.73rem', color: 'var(--text-light)', borderTop: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}>
         <div>
-          © {new Date().getFullYear()} DMS Pro. Enterprise Document Management System. All rights reserved.
+          © {new Date().getFullYear()} e-Office DMS · Electronic File, Green Note &amp; Dak Management System
         </div>
       </footer>
     </div>

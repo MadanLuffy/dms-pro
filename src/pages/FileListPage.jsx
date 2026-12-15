@@ -18,7 +18,7 @@ import StatusBadge from '../components/StatusBadge';
 import Spinner from '../components/Spinner';
 import EmptyState from '../components/EmptyState';
 import PaginationBar from '../components/PaginationBar';
-import { formatDate } from '../utils/format';
+import { formatDate, getDueMeta } from '../utils/format';
 
 const STATUS_FILTERS = [
   { value: 'ALL', label: 'All · ಎಲ್ಲಾ' },
@@ -337,6 +337,24 @@ export default function FileListPage({ searchQuery = '' }) {
                             PAUSED / PARKED
                           </div>
                         )}
+                        {(() => {
+                          const due = getDueMeta(file.dueDate, file.status);
+                          if (!due) return null;
+                          return (
+                            <div style={{
+                              fontSize: '0.62rem',
+                              fontWeight: 800,
+                              marginTop: 3,
+                              display: 'inline-block',
+                              padding: '0.06rem 0.35rem',
+                              borderRadius: 3,
+                              background: due.tone === 'overdue' ? '#fee2e2' : due.tone === 'today' ? '#fef3c7' : '#e0f2fe',
+                              color: due.tone === 'overdue' ? '#b91c1c' : due.tone === 'today' ? '#92400e' : '#0369a1',
+                            }}>
+                              {due.label}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button

@@ -48,3 +48,17 @@ export function statusLabel(status) {
 export function cn(...args) {
   return args.filter(Boolean).join(' ');
 }
+
+export function getDueMeta(dueDate, status) {
+  if (!dueDate || status === 'APPROVED') return null;
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dueDay = new Date(due);
+  dueDay.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((dueDay - today) / 86400000);
+  if (diffDays < 0) return { label: `OVERDUE (${Math.abs(diffDays)}d)`, tone: 'overdue' };
+  if (diffDays === 0) return { label: 'DUE TODAY', tone: 'today' };
+  return { label: `Due ${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, tone: 'upcoming' };
+}
